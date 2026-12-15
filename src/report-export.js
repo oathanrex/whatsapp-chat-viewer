@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import JSZip from "jszip";
 
 function sanitizeFileSlug(name) {
   return (String(name || "whatsapp-chat")
@@ -33,6 +34,22 @@ function asciiSafe(str) {
     .replace(/\u00b7/g, " | ")
     .replace(/[^\x20-\xFF]/g, "")
     .trim() || "—";
+}
+
+function asciiSafeMultiline(str) {
+  const rawLines = String(str || "").replace(/\r\n?/g, "\n").split("\n");
+  const cleaned = rawLines.map((line) =>
+    line
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201c\u201d]/g, '"')
+      .replace(/\u2026/g, "...")
+      .replace(/\u00b7/g, " | ")
+      .replace(/[^\x20-\xFF]/g, "")
+      .trimEnd()
+  );
+  const joined = cleaned.join("\n").trim();
+  return joined || "—";
 }
 
 export function exportCsvReport(stats, chat, topWords = []) {
@@ -515,3 +532,647 @@ export async function exportPdfReport(stats, chat, topWords = [], chartHostEl = 
   doc.save(fileName);
   return fileName;
 }
+
+const ALREADY_COMPRESSED_EXTS = new Set([
+  "jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif",
+  "mp4", "m4v", "mov", "webm", "3gp", "mkv",
+  "opus", "ogg", "oga", "m4a", "mp3", "aac", "amr",
+  "pdf", "zip", "gz", "7z", "rar", "docx", "xlsx", "pptx"
+]);
+
+function sanitizeArchiveEntryName(name, fallback = "file") {
+  const cleaned = String(name || "")
+    .replace(/[\\/:*?"<>|\x00-\x1f]/g, "_")
+    .replace(/^\.+/, "")
+    .trim();
+  return cleaned || fallback;
+}
+
+function dedupeArchiveName(baseName, usedSet) {
+  let candidate = baseName;
+  let counter = 2;
+  const dotIdx = baseName.lastIndexOf(".");
+  const hasExt = dotIdx > 0 && dotIdx < baseName.length - 1;
+  const stem = hasExt ? baseName.slice(0, dotIdx) : baseName;
+  const ext = hasExt ? baseName.slice(dotIdx) : "";
+  while (usedSet.has(candidate.toLowerCase())) {
+    candidate = `${stem}-${counter}${ext}`;
+    counter++;
+  }
+  usedSet.add(candidate.toLowerCase());
+  return candidate;
+}
+
+async function readMediaBytes(media) {
+  if (!media) return null;
+  if (media.blob instanceof Blob) {
+    return await media.blob.arrayBuffer();
+  }
+  if (media.url) {
+    const res = await fetch(media.url);
+    if (!res.ok) return null;
+    return await res.arrayBuffer();
+  }
+  return null;
+}
+
+/**
+ * Packages all loaded chats (WhatsApp .txt + structured JSON + extracted media assets)
+ * and a root manifest.json into a single downloadable ZIP archive via JSZip.
+ */
+export async function exportAllChatsZip(chatEntries, options = {}) {
+  if (!Array.isArray(chatEntries) || chatEntries.length === 0) {
+    throw new Error("No loaded chats available to export.");
+  }
+
+  const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
+  const zip = new JSZip();
+  const usedFolders = new Set();
+  const exportedAt = new Date().toISOString();
+  const manifestChats = [];
+
+  let totalMediaPacked = 0;
+  let totalMediaSkipped = 0;
+  let totalMessages = 0;
+
+  if (onProgress) onProgress({ stage: "prepare", percent: 5 });
+
+  for (let i = 0; i < chatEntries.length; i++) {
+    const entry = chatEntries[i];
+    const folderSlug = dedupeArchiveName(sanitizeFileSlug(entry.name || `chat-${i + 1}`), usedFolders);
+    const chatFolder = zip.folder(folderSlug);
+    const safeTitle = sanitizeArchiveEntryName(entry.name || folderSlug, folderSlug);
+
+    const txtFileName = `WhatsApp Chat with ${safeTitle}.txt`;
+    const jsonFileName = "chat-structured.json";
+
+    chatFolder.file(txtFileName, String(entry.txtContent || ""), {
+      compression: "DEFLATE",
+      compressionOptions: { level: 6 }
+    });
+
+    chatFolder.file(jsonFileName, JSON.stringify(entry.jsonPayload || {}, null, 2), {
+      compression: "DEFLATE",
+      compressionOptions: { level: 6 }
+    });
+
+    const mediaList = Array.isArray(entry.mediaItems) ? entry.mediaItems : [];
+    const usedMediaNames = new Set();
+    const packedFiles = [];
+    const mediaFolder = mediaList.length > 0 ? chatFolder.folder("media") : null;
+
+    for (let mIdx = 0; mIdx < mediaList.length; mIdx++) {
+      const media = mediaList[mIdx];
+      try {
+        const bytes = await readMediaBytes(media);
+        if (!bytes) {
+          totalMediaSkipped++;
+          continue;
+        }
+        const rawName = sanitizeArchiveEntryName(media.name || `attachment-${mIdx + 1}`);
+        const uniqueName = dedupeArchiveName(rawName, usedMediaNames);
+        const ext = (uniqueName.split(".").pop() || "").toLowerCase();
+        const useStore = ALREADY_COMPRESSED_EXTS.has(ext);
+        mediaFolder.file(
+          uniqueName,
+          bytes,
+          useStore
+            ? { compression: "STORE" }
+            : { compression: "DEFLATE", compressionOptions: { level: 6 } }
+        );
+        packedFiles.push({
+          name: uniqueName,
+          path: `${folderSlug}/media/${uniqueName}`,
+          mimeType: media.mime || "application/octet-stream",
+          sizeBytes: bytes.byteLength
+        });
+        totalMediaPacked++;
+      } catch {
+        totalMediaSkipped++;
+      }
+    }
+
+    const msgCount = Number(entry.messageCount || 0);
+    totalMessages += msgCount;
+
+    manifestChats.push({
+      name: entry.name || folderSlug,
+      folder: folderSlug,
+      whatsappTxt: `${folderSlug}/${txtFileName}`,
+      structuredJson: `${folderSlug}/${jsonFileName}`,
+      messageCount: msgCount,
+      starredCount: Number(entry.starredCount || 0),
+      participantsCount: Number(entry.participantsCount || 0),
+      mediaFilesCount: packedFiles.length,
+      mediaFiles: packedFiles
+    });
+
+    if (onProgress) {
+      const prepPct = 5 + Math.round(((i + 1) / chatEntries.length) * 35);
+      onProgress({ stage: "prepare", percent: prepPct });
+    }
+  }
+
+  const manifest = {
+    schemaVersion: "1.0",
+    generator: "WhatsApp Chat Viewer (Offline Client-Side Archive)",
+    exportedAt,
+    totals: {
+      chats: manifestChats.length,
+      messages: totalMessages,
+      mediaFilesPacked: totalMediaPacked,
+      mediaFilesSkipped: totalMediaSkipped
+    },
+    chats: manifestChats
+  };
+
+  zip.file("manifest.json", JSON.stringify(manifest, null, 2), {
+    compression: "DEFLATE",
+    compressionOptions: { level: 6 }
+  });
+
+  const blob = await zip.generateAsync(
+    {
+      type: "blob",
+      platform: "UNIX",
+      compression: "DEFLATE",
+      compressionOptions: { level: 6 }
+    },
+    (metadata) => {
+      if (onProgress) {
+        const pct = 40 + Math.round((metadata.percent || 0) * 0.6);
+        onProgress({ stage: "compress", percent: Math.min(99, pct) });
+      }
+    }
+  );
+
+  const stamp = exportedAt.slice(0, 10);
+  const fileName = chatEntries.length === 1
+    ? `${sanitizeFileSlug(chatEntries[0].name)}-full-backup-${stamp}.zip`
+    : `whatsapp-all-chats-backup-${stamp}.zip`;
+
+  if (options.download !== false && typeof document !== "undefined") {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  if (onProgress) onProgress({ stage: "done", percent: 100 });
+
+  return {
+    fileName,
+    sizeBytes: blob.size,
+    chatCount: manifestChats.length,
+    messageCount: totalMessages,
+    mediaCount: totalMediaPacked,
+    skippedMediaCount: totalMediaSkipped,
+    blob
+  };
+}
+
+/**
+ * Formats starred/bookmarked messages into a clean human-readable summary list (.txt or .md).
+ */
+export function formatStarredSummary(chatMeta, starredItems, format = "txt") {
+  const items = Array.isArray(starredItems) ? starredItems : [];
+  const chatName = String((chatMeta && chatMeta.name) || "WhatsApp Chat");
+  const isMd = format === "md";
+  const exportedAt = new Date().toLocaleString();
+  const uniqueSenders = new Set(items.map((x) => x.sender).filter(Boolean)).size;
+  const attachmentCount = items.filter((x) => Boolean(x.attachmentName)).length;
+  const lines = [];
+
+  if (isMd) {
+    lines.push(`# Starred Messages — ${chatName}`);
+    lines.push("");
+    lines.push(`> **${items.length}** bookmarked ${items.length === 1 ? "message" : "messages"} · **${uniqueSenders}** ${uniqueSenders === 1 ? "sender" : "senders"}${attachmentCount ? ` · **${attachmentCount}** ${attachmentCount === 1 ? "attachment" : "attachments"}` : ""} · Exported ${exportedAt}`);
+    lines.push("");
+  } else {
+    lines.push(`STARRED & BOOKMARKED MESSAGES — ${chatName.toUpperCase()}`);
+    lines.push("=".repeat(Math.min(72, Math.max(36, chatName.length + 32))));
+    lines.push(`Total Starred: ${items.length}  |  Senders: ${uniqueSenders}${attachmentCount ? `  |  Attachments: ${attachmentCount}` : ""}  |  Exported: ${exportedAt}`);
+    lines.push("");
+  }
+
+  let currentDate = "";
+  items.forEach((item, idx) => {
+    const dateStr = item.date || "Undated";
+    if (dateStr !== currentDate) {
+      currentDate = dateStr;
+      if (isMd) {
+        lines.push(`## ${currentDate}`);
+        lines.push("");
+      } else {
+        lines.push(`--- ${currentDate} ---`);
+      }
+    }
+
+    const sender = item.sender || "Unknown";
+    const time = item.time || "";
+    const text = String(item.text || "").trim();
+    const att = item.attachmentName ? String(item.attachmentName) : "";
+    const reactions = Array.isArray(item.reactions) && item.reactions.length
+      ? item.reactions.map((r) => `${r.emoji}${r.sender ? ` (${r.sender})` : ""}`).join(", ")
+      : "";
+
+    if (isMd) {
+      lines.push(`### ${idx + 1}. ${sender}${time ? ` · \`${time}\`` : ""}`);
+      if (att) lines.push(`- **Attachment:** \`${att}\`${item.attachmentSize ? ` (${item.attachmentSize})` : ""}`);
+      if (text) {
+        text.split("\n").forEach((l) => lines.push(l ? `> ${l}` : ">"));
+      }
+      if (reactions) lines.push(`- **Reactions:** ${reactions}`);
+      lines.push("");
+    } else {
+      lines.push(`[${idx + 1}] ${sender}${time ? ` (${time})` : ""}`);
+      if (att) lines.push(`    Attachment: ${att}${item.attachmentSize ? ` (${item.attachmentSize})` : ""}`);
+      if (text) {
+        text.split("\n").forEach((l) => lines.push(`    ${l}`));
+      }
+      if (reactions) lines.push(`    Reactions: ${reactions}`);
+      lines.push("");
+    }
+  });
+
+  if (items.length === 0) {
+    lines.push("No starred messages in this chat.");
+    lines.push("");
+  }
+
+  return lines.join("\n");
+}
+
+/**
+ * Generates a cleanly formatted multi-page PDF document containing only starred/bookmarked messages.
+ */
+export function exportStarredPdf(chatMeta, starredItems, options = {}) {
+  const items = Array.isArray(starredItems) ? starredItems : [];
+  if (items.length === 0) {
+    throw new Error("No starred messages to export.");
+  }
+
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 15;
+  const contentW = pageW - margin * 2;
+  let y = 0;
+
+  const ensureSpace = (neededMm) => {
+    if (y + neededMm > pageH - 18) {
+      doc.addPage();
+      y = 18;
+      return true;
+    }
+    return false;
+  };
+
+  // Top WhatsApp emerald accent strip
+  doc.setFillColor(0, 128, 105);
+  doc.rect(0, 0, pageW, 3.5, "F");
+
+  y = 15;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16.5);
+  doc.setTextColor(17, 27, 33);
+  doc.text("Starred & Bookmarked Messages", margin, y);
+
+  const nowStr = new Date().toLocaleString();
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Generated ${asciiSafe(nowStr)}`, pageW - margin, y, { align: "right" });
+
+  y += 6;
+  const chatName = (chatMeta && chatMeta.name) || "WhatsApp Chat";
+  const dates = items.map((i) => i.date).filter(Boolean);
+  const spanLabel = dates.length > 1 && dates[0] !== dates[dates.length - 1]
+    ? `${dates[0]} to ${dates[dates.length - 1]}`
+    : (dates[0] || "All dates");
+  doc.setFontSize(10);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`${asciiSafe(chatName)}  |  ${asciiSafe(spanLabel)}`, margin, y);
+
+  y += 6;
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.line(margin, y, pageW - margin, y);
+
+  // Executive KPI Strip
+  y += 6;
+  const uniqueSenders = new Set(items.map((x) => x.sender).filter(Boolean)).size;
+  const attachCount = items.filter((x) => Boolean(x.attachmentName)).length;
+  const reactCount = items.reduce((acc, x) => acc + (Array.isArray(x.reactions) ? x.reactions.length : 0), 0);
+
+  const kpis = [
+    { label: "STARRED MESSAGES", value: String(items.length) },
+    { label: "UNIQUE SENDERS", value: String(uniqueSenders) },
+    { label: "ATTACHMENTS", value: String(attachCount) },
+    { label: "REACTIONS", value: String(reactCount) }
+  ];
+  const cardGap = 3.5;
+  const cardW = (contentW - cardGap * 3) / 4;
+  const cardH = 16;
+
+  kpis.forEach((k, idx) => {
+    const x = margin + idx * (cardW + cardGap);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(x, y, cardW, cardH, 2, 2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12.5);
+    doc.setTextColor(0, 128, 105);
+    doc.text(k.value, x + 3.5, y + 8);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(k.label, x + 3.5, y + 13);
+  });
+
+  y += cardH + 9;
+
+  // Render starred items grouped by date
+  let lastDate = "";
+  const lineHeight = 4.5;
+
+  items.forEach((item, idx) => {
+    const dateStr = item.date || "Undated";
+    if (dateStr !== lastDate) {
+      lastDate = dateStr;
+      ensureSpace(14);
+      doc.setFillColor(235, 246, 243);
+      doc.roundedRect(margin, y, contentW, 6.5, 1.5, 1.5, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(0, 110, 90);
+      doc.text(asciiSafe(dateStr), margin + 3, y + 4.4);
+      y += 9.5;
+    }
+
+    const senderText = asciiSafe(item.sender || "Unknown");
+    const timeText = asciiSafe(item.time || "");
+    const cleanText = item.text && String(item.text).trim() ? asciiSafeMultiline(item.text) : "";
+    const wrappedLines = cleanText ? doc.splitTextToSize(cleanText, contentW - 10) : [];
+    const hasAtt = Boolean(item.attachmentName);
+    const reactSummary = Array.isArray(item.reactions) && item.reactions.length
+      ? `${item.reactions.length} ${item.reactions.length === 1 ? "reaction" : "reactions"}`
+      : "";
+
+    // Estimate header + initial chunk height so we don't orphan a sender header at bottom of page
+    const minCardHeight = 10 + (hasAtt ? 5 : 0) + (wrappedLines.length ? Math.min(3, wrappedLines.length) * lineHeight : 0);
+    ensureSpace(minCardHeight);
+
+    // Left emerald accent bar marker + sender/time row
+    doc.setFillColor(0, 168, 132);
+    doc.rect(margin, y, 1.3, 5.5, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(17, 27, 33);
+    doc.text(`#${idx + 1}  ${senderText}`, margin + 4, y + 4);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(timeText, pageW - margin - 2, y + 4, { align: "right" });
+    y += 7;
+
+    if (hasAtt) {
+      ensureSpace(6);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.2);
+      doc.setTextColor(0, 128, 105);
+      const attLabel = `Attachment: ${asciiSafe(item.attachmentName)}${item.attachmentSize ? ` (${asciiSafe(item.attachmentSize)})` : ""}`;
+      doc.text(attLabel.slice(0, 92), margin + 4, y + 3.2);
+      y += 5.2;
+    }
+
+    if (wrappedLines.length > 0) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.2);
+      doc.setTextColor(30, 41, 59);
+      for (const line of wrappedLines) {
+        ensureSpace(lineHeight + 1.5);
+        doc.text(line, margin + 4, y + 3.2);
+        y += lineHeight;
+      }
+    }
+
+    if (reactSummary) {
+      ensureSpace(5.5);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`* ${reactSummary}`, margin + 4, y + 3);
+      y += 4.8;
+    }
+
+    y += 2;
+    doc.setDrawColor(235, 240, 244);
+    doc.setLineWidth(0.25);
+    doc.line(margin, y, pageW - margin, y);
+    y += 4;
+  });
+
+  // Page footers
+  const pageCount = doc.getNumberOfPages();
+  for (let p = 1; p <= pageCount; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(226, 232, 240);
+    doc.line(margin, pageH - 12, pageW - margin, pageH - 12);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(120, 134, 145);
+    doc.text("WhatsApp Chat Viewer  |  Starred Messages Summary (Offline Client-Side PDF)", margin, pageH - 7.5);
+    doc.text(`Page ${p} of ${pageCount}`, pageW - margin, pageH - 7.5, { align: "right" });
+  }
+
+  const fileName = `${sanitizeFileSlug(chatName)}-starred-messages.pdf`;
+  if (options.download !== false) {
+    doc.save(fileName);
+  }
+  return {
+    fileName,
+    pageCount,
+    itemCount: items.length,
+    outputBytes: options.download === false ? doc.output("arraybuffer").byteLength : undefined
+  };
+}
+
+const OPUS_EXTS = new Set(["opus", "ogg", "oga"]);
+
+function isOpusTrack(track) {
+  const name = String((track && track.name) || "").toLowerCase();
+  const ext = name.includes(".") ? name.split(".").pop() : "";
+  const mime = String((track && track.mime) || "").toLowerCase();
+  return OPUS_EXTS.has(ext) || mime.includes("opus") || mime.includes("ogg");
+}
+
+/**
+ * Bundles OPUS (and/or all audio) voice notes from the active chat into a single
+ * downloadable ZIP archive via JSZip, complete with a structured voice-notes-manifest.json.
+ */
+export async function exportVoiceNotesZip(chatMeta, voiceTracks, options = {}) {
+  const allTracks = Array.isArray(voiceTracks) ? voiceTracks : [];
+  const opusOnly = Boolean(options.opusOnly);
+  const selected = opusOnly ? allTracks.filter(isOpusTrack) : allTracks;
+
+  if (selected.length === 0) {
+    throw new Error(
+      opusOnly
+        ? "No OPUS voice notes found in the active chat."
+        : "No voice notes found in the active chat."
+    );
+  }
+
+  const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
+  const zip = new JSZip();
+  const exportedAt = new Date().toISOString();
+  const chatName = String((chatMeta && chatMeta.name) || "WhatsApp Chat");
+  const slug = sanitizeFileSlug(chatName);
+  const usedNames = new Set();
+  const manifestTracks = [];
+
+  let packedCount = 0;
+  let opusPackedCount = 0;
+  let skippedCount = 0;
+  let totalRawBytes = 0;
+
+  if (onProgress) onProgress({ stage: "prepare", percent: 5 });
+
+  const padWidth = Math.max(2, String(selected.length).length);
+
+  for (let i = 0; i < selected.length; i++) {
+    const track = selected[i];
+    try {
+      let bytes = null;
+      if (track && track.bytes instanceof ArrayBuffer) {
+        bytes = track.bytes;
+      } else if (track && ArrayBuffer.isView(track.bytes)) {
+        bytes = track.bytes.buffer.slice(track.bytes.byteOffset, track.bytes.byteOffset + track.bytes.byteLength);
+      } else {
+        bytes = await readMediaBytes(track);
+      }
+
+      if (!bytes) {
+        skippedCount++;
+        continue;
+      }
+
+      const origName = sanitizeArchiveEntryName(track.name || `voice-note-${i + 1}.opus`, `voice-note-${i + 1}.opus`);
+      const prefix = String(i + 1).padStart(padWidth, "0");
+      const numberedName = `${prefix}_${origName}`;
+      const archiveFile = dedupeArchiveName(numberedName, usedNames);
+      const ext = (archiveFile.includes(".") ? archiveFile.split(".").pop() : "").toLowerCase();
+      const useStore = ALREADY_COMPRESSED_EXTS.has(ext);
+
+      zip.file(
+        archiveFile,
+        bytes,
+        useStore
+          ? { compression: "STORE" }
+          : { compression: "DEFLATE", compressionOptions: { level: 6 } }
+      );
+
+      packedCount++;
+      totalRawBytes += bytes.byteLength;
+      if (isOpusTrack(track)) opusPackedCount++;
+
+      manifestTracks.push({
+        index: i + 1,
+        archiveFile,
+        originalName: track.name || origName,
+        extension: ext || "audio",
+        mimeType: track.mime || (OPUS_EXTS.has(ext) ? "audio/ogg; codecs=opus" : "audio/mpeg"),
+        isOpus: isOpusTrack(track),
+        sender: track.sender || "Unknown",
+        date: track.date || "",
+        time: track.time || "",
+        durationSec: Number.isFinite(track.durationSec) ? Math.round(track.durationSec * 10) / 10 : null,
+        sizeBytes: bytes.byteLength
+      });
+    } catch {
+      skippedCount++;
+    }
+
+    if (onProgress) {
+      const prepPct = 5 + Math.round(((i + 1) / selected.length) * 40);
+      onProgress({ stage: "prepare", percent: prepPct });
+    }
+  }
+
+  if (packedCount === 0) {
+    throw new Error("Could not read audio data for any voice notes in this chat.");
+  }
+
+  const manifest = {
+    schemaVersion: "1.0",
+    generator: "WhatsApp Chat Viewer (Offline Client-Side Voice Archive)",
+    chatName,
+    exportedAt,
+    opusOnly,
+    totals: {
+      voiceNotesPacked: packedCount,
+      opusVoiceNotes: opusPackedCount,
+      skipped: skippedCount,
+      totalAudioBytes: totalRawBytes
+    },
+    tracks: manifestTracks
+  };
+
+  zip.file("voice-notes-manifest.json", JSON.stringify(manifest, null, 2), {
+    compression: "DEFLATE",
+    compressionOptions: { level: 6 }
+  });
+
+  const blob = await zip.generateAsync(
+    {
+      type: "blob",
+      platform: "UNIX",
+      compression: "DEFLATE",
+      compressionOptions: { level: 6 }
+    },
+    (metadata) => {
+      if (onProgress) {
+        const pct = 45 + Math.round((metadata.percent || 0) * 0.54);
+        onProgress({ stage: "compress", percent: Math.min(99, pct) });
+      }
+    }
+  );
+
+  const stamp = exportedAt.slice(0, 10);
+  const allOpus = opusOnly || opusPackedCount === packedCount;
+  const fileName = allOpus
+    ? `${slug}-opus-voice-notes-${stamp}.zip`
+    : `${slug}-voice-notes-${stamp}.zip`;
+
+  if (options.download !== false && typeof document !== "undefined") {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  if (onProgress) onProgress({ stage: "done", percent: 100 });
+
+  return {
+    fileName,
+    sizeBytes: blob.size,
+    trackCount: packedCount,
+    opusCount: opusPackedCount,
+    skippedCount,
+    blob
+  };
+}
+
+
+

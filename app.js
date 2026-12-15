@@ -28,19 +28,33 @@
   const fileInput = $("fileInput");
   const dropZone = $("dropZone");
   const sidebar = $("sidebar");
+  const sidebarBackdrop = $("sidebarBackdrop");
+  const sidebarTagFilterBar = $("sidebarTagFilterBar");
   const chatList = $("chatList");
   const sidebarStats = $("sidebarStats");
   const sidebarStatsBody = $("sidebarStatsBody");
   const chatHeader = $("chatHeader");
+  const chatControls = $("chatControls");
+  const chatAvatar = $("chatAvatar");
+  const chatHeaderTags = $("chatHeaderTags");
+  const mobileBackBtn = $("mobileBackBtn");
+  const mobileSearchBtn = $("mobileSearchBtn");
+  const mobileGalleryBtn = $("mobileGalleryBtn");
+  const mobileMoreBtn = $("mobileMoreBtn");
   const messagesEl = $("messages");
   const emptyState = $("emptyState");
   const chatTitle = $("chatTitle");
   const chatSubtitle = $("chatSubtitle");
   const meSelect = $("meSelect");
   const filterSelect = $("filterSelect");
+  const senderFilterSelect = $("senderFilterSelect");
   const starredFilterBtn = $("starredFilterBtn");
   const starredCountBadge = $("starredCountBadge");
   const searchInput = $("searchInput");
+  const searchNavWrap = $("searchNavWrap");
+  const searchMatchCount = $("searchMatchCount");
+  const searchPrevBtn = $("searchPrevBtn");
+  const searchNextBtn = $("searchNextBtn");
   const autoScrollToggleBtn = $("autoScrollToggleBtn");
   const reactionsToggleBtn = $("reactionsToggleBtn");
   const themeBtn = $("themeBtn");
@@ -58,6 +72,31 @@
   const wcParticipantSelect = $("wcParticipantSelect");
   const wcMinLenSelect = $("wcMinLenSelect");
   const wcStopWordsCheck = $("wcStopWordsCheck");
+  const shortcutsModal = $("shortcutsModal");
+  const compareModal = $("compareModal");
+  const compareModalSub = $("compareModalSub");
+  const compareToolbar = $("compareToolbar");
+  const compareSelectA = $("compareSelectA");
+  const compareSelectB = $("compareSelectB");
+  const compareSwapBtn = $("compareSwapBtn");
+  const compareTabStats = $("compareTabStats");
+  const compareTabDualChat = $("compareTabDualChat");
+  const compareBody = $("compareBody");
+  const starredExportModal = $("starredExportModal");
+  const starredExportSub = $("starredExportSub");
+  const starredExportBody = $("starredExportBody");
+  const starredPdfBtn = $("starredPdfBtn");
+  const starredTxtBtn = $("starredTxtBtn");
+  const starredMdBtn = $("starredMdBtn");
+  const starredCopyBtn = $("starredCopyBtn");
+  const chatReadProgress = $("chatReadProgress");
+  const chatReadProgressBar = $("chatReadProgressBar");
+  const dropOverlay = $("dropOverlay");
+  const sidebarArchiveBar = $("sidebarArchiveBar");
+  const sidebarArchiveMeta = $("sidebarArchiveMeta");
+  const sidebarCompareBtn = $("sidebarCompareBtn");
+  const exportAllZipBtn = $("exportAllZipBtn");
+  const exportAllZipLabel = $("exportAllZipLabel");
   const toastStack = $("toastStack");
   const jumpLatestBtn = $("jumpLatestBtn");
   const jumpLatestLabel = $("jumpLatestLabel");
@@ -73,6 +112,9 @@
   const voicePlaylistTitle = $("voicePlaylistTitle");
   const voicePlaylistSub = $("voicePlaylistSub");
   const voiceDownloadAllBtn = $("voiceDownloadAllBtn");
+  const voiceDownloadAllLabel = $("voiceDownloadAllLabel");
+  const galleryVoiceZipBtn = $("galleryVoiceZipBtn");
+  const galleryVoiceZipLabel = $("galleryVoiceZipLabel");
   const voiceDeck = $("voiceDeck");
   const voiceNowSender = $("voiceNowSender");
   const voiceNowIndex = $("voiceNowIndex");
@@ -128,6 +170,272 @@
 
   let isPinnedToBottom = true;
 
+  // =========================================================================
+  // Sidebar Chat Tagging & Color-Coding System + Mobile Navigation Helpers
+  // =========================================================================
+  const CHAT_TAGS = [
+    { id: "family", label: "Family", color: "#f59e0b" },
+    { id: "work", label: "Work", color: "#38bdf8" },
+    { id: "friends", label: "Friends", color: "#00a884" },
+    { id: "personal", label: "Personal", color: "#a78bfa" },
+    { id: "important", label: "Important", color: "#fb7185" }
+  ];
+  const CHAT_TAG_MAP = new Map(CHAT_TAGS.map((t) => [t.id, t]));
+  const CHAT_TAGS_STORAGE_KEY = "wa_viewer_chat_tags_v1";
+  let activeTagFilter = "all";
+  let closeTagPickerCleanup = null;
+
+  function chatTagStorageKey(chat) {
+    if (!chat) return "";
+    if (chat.isCompareDemo) return "__demo_compare_chat__";
+    if (chat.isDemo) return "__demo_chat__";
+    return String(chat.name || chat.id || "").trim().toLowerCase();
+  }
+
+  function loadAllChatTagsMap() {
+    try {
+      const raw = safeGetStorage(CHAT_TAGS_STORAGE_KEY, "");
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveChatTags(chat) {
+    if (!chat) return;
+    const key = chatTagStorageKey(chat);
+    if (!key) return;
+    const all = loadAllChatTagsMap();
+    const valid = Array.isArray(chat.tags) ? chat.tags.filter((id) => CHAT_TAG_MAP.has(id)) : [];
+    if (valid.length > 0) {
+      all[key] = valid;
+    } else {
+      all[key] = [];
+    }
+    try {
+      safeSetStorage(CHAT_TAGS_STORAGE_KEY, JSON.stringify(all));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function applySavedTags(chat, opts = {}) {
+    if (!chat) return;
+    const key = chatTagStorageKey(chat);
+    const all = loadAllChatTagsMap();
+    if (Object.prototype.hasOwnProperty.call(all, key) && Array.isArray(all[key])) {
+      chat.tags = all[key].filter((id) => CHAT_TAG_MAP.has(id));
+      return;
+    }
+    if (Array.isArray(opts.defaultTags) && opts.defaultTags.length > 0) {
+      chat.tags = opts.defaultTags.filter((id) => CHAT_TAG_MAP.has(id));
+      return;
+    }
+    chat.tags = [];
+  }
+
+  function getPrimaryTagDef(chat) {
+    if (!chat || !Array.isArray(chat.tags) || chat.tags.length === 0) return null;
+    return CHAT_TAG_MAP.get(chat.tags[0]) || null;
+  }
+
+  function closeTagPicker() {
+    if (closeTagPickerCleanup) {
+      closeTagPickerCleanup();
+      closeTagPickerCleanup = null;
+    }
+  }
+
+  function toggleChatTag(chat, tagId) {
+    if (!chat || !CHAT_TAG_MAP.has(tagId)) return;
+    if (!Array.isArray(chat.tags)) chat.tags = [];
+    const idx = chat.tags.indexOf(tagId);
+    if (idx >= 0) {
+      chat.tags.splice(idx, 1);
+    } else {
+      chat.tags.push(tagId);
+    }
+    saveChatTags(chat);
+    renderSidebar();
+    if (chat.id === activeId) renderChatHeaderMeta(chat);
+  }
+
+  function clearChatTags(chat) {
+    if (!chat) return;
+    chat.tags = [];
+    saveChatTags(chat);
+    renderSidebar();
+    if (chat.id === activeId) renderChatHeaderMeta(chat);
+  }
+
+  function openChatTagPicker(chat, anchorEl) {
+    if (!chat || !anchorEl) return;
+    closeTagPicker();
+    closeReactionPicker();
+    closeMessageMenu();
+    closeDateJumper();
+
+    const pop = document.createElement("div");
+    pop.className = "tag-picker-popover";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", `Tag ${chat.name}`);
+
+    const renderOptions = () => {
+      pop.innerHTML = "";
+      const head = document.createElement("div");
+      head.className = "tag-picker-head";
+      head.textContent = `Tags · ${chat.name}`;
+      pop.appendChild(head);
+
+      const currentTags = Array.isArray(chat.tags) ? chat.tags : [];
+      for (const tag of CHAT_TAGS) {
+        const isSelected = currentTags.includes(tag.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tag-picker-option" + (isSelected ? " selected" : "");
+        btn.style.setProperty("--tag-color", tag.color);
+        btn.setAttribute("aria-pressed", String(isSelected));
+        btn.innerHTML = `
+          <span class="tag-picker-left">
+            <span class="tag-picker-swatch" style="--tag-color:${tag.color}"></span>
+            <span>${escapeHtml(tag.label)}</span>
+          </span>
+          <span class="tag-picker-check" aria-hidden="true">${isSelected ? "✓" : ""}</span>
+        `;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          toggleChatTag(chat, tag.id);
+          renderOptions();
+        };
+        pop.appendChild(btn);
+      }
+
+      if (currentTags.length > 0) {
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className = "tag-picker-clear";
+        clearBtn.textContent = "Clear tags";
+        clearBtn.onclick = (e) => {
+          e.stopPropagation();
+          clearChatTags(chat);
+          closeTagPicker();
+        };
+        pop.appendChild(clearBtn);
+      }
+    };
+
+    renderOptions();
+    document.body.appendChild(pop);
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = 220;
+    const popH = pop.offsetHeight || 225;
+    let left = rect.right - popW;
+    if (left < 10) left = Math.min(rect.left, window.innerWidth - popW - 10);
+    if (left + popW > window.innerWidth - 10) left = window.innerWidth - popW - 10;
+    let top = rect.bottom + 6;
+    if (top + popH > window.innerHeight - 10) {
+      top = Math.max(10, rect.top - popH - 6);
+    }
+    pop.style.left = `${Math.max(10, Math.round(left))}px`;
+    pop.style.top = `${Math.max(10, Math.round(top))}px`;
+
+    const onOutside = (e) => {
+      if (!pop.contains(e.target) && !anchorEl.contains(e.target)) closeTagPicker();
+    };
+    const onScroll = () => closeTagPicker();
+    const onKey = (e) => { if (e.key === "Escape") closeTagPicker(); };
+
+    setTimeout(() => {
+      document.addEventListener("pointerdown", onOutside, true);
+      window.addEventListener("resize", onScroll);
+      if (chatList) chatList.addEventListener("scroll", onScroll, { passive: true });
+      document.addEventListener("keydown", onKey);
+    }, 0);
+
+    closeTagPickerCleanup = () => {
+      pop.remove();
+      document.removeEventListener("pointerdown", onOutside, true);
+      window.removeEventListener("resize", onScroll);
+      if (chatList) chatList.removeEventListener("scroll", onScroll);
+      document.removeEventListener("keydown", onKey);
+    };
+  }
+
+  function getChatInitials(name) {
+    const cleaned = String(name || "W").replace(/^[^a-zA-Z0-9]+/, "").trim();
+    if (!cleaned) return "W";
+    const parts = cleaned.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return cleaned.slice(0, 2).toUpperCase();
+  }
+
+  function renderChatHeaderMeta(chat) {
+    if (!chat) return;
+    const primaryTag = getPrimaryTagDef(chat);
+    if (chatAvatar) {
+      chatAvatar.textContent = getChatInitials(chat.name);
+      const baseColor = primaryTag ? primaryTag.color : senderColor(chat.name);
+      chatAvatar.style.background = `linear-gradient(135deg, ${baseColor}, color-mix(in srgb, ${baseColor} 72%, #0b141a))`;
+    }
+    if (chatHeaderTags) {
+      chatHeaderTags.innerHTML = "";
+      const tags = Array.isArray(chat.tags) ? chat.tags : [];
+      for (const tid of tags) {
+        const def = CHAT_TAG_MAP.get(tid);
+        if (!def) continue;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chat-tag-chip";
+        chip.style.setProperty("--tag-color", def.color);
+        chip.title = `Tagged "${def.label}" — click to edit chat tags`;
+        chip.innerHTML = `<span class="chat-tag-chip-dot" style="--tag-color:${def.color}"></span><span>${escapeHtml(def.label)}</span>`;
+        chip.onclick = (e) => {
+          e.stopPropagation();
+          openChatTagPicker(chat, chip);
+        };
+        chatHeaderTags.appendChild(chip);
+      }
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "chat-header-tag-add";
+      addBtn.title = "Add or edit color tags for this chat";
+      addBtn.textContent = tags.length ? "Edit tags" : "+ Tag";
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        openChatTagPicker(chat, addBtn);
+      };
+      chatHeaderTags.appendChild(addBtn);
+    }
+  }
+
+  function closeMobileHeaderPanels() {
+    if (!chatHeader) return;
+    chatHeader.classList.remove("mobile-search-open", "mobile-tools-open");
+    if (mobileSearchBtn) {
+      mobileSearchBtn.classList.remove("active");
+      mobileSearchBtn.setAttribute("aria-pressed", "false");
+    }
+    if (mobileMoreBtn) {
+      mobileMoreBtn.classList.remove("active");
+      mobileMoreBtn.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  function setMobileSidebarOpen(open) {
+    const isOpen = Boolean(open);
+    if (sidebar) sidebar.classList.toggle("open", isOpen);
+    if (sidebarBackdrop) sidebarBackdrop.classList.toggle("visible", isOpen);
+    if (isOpen) {
+      closeMobileHeaderPanels();
+      closeTagPicker();
+    }
+  }
+
   function safeGetStorage(key, fallback) {
     try {
       const val = localStorage.getItem(key);
@@ -149,13 +457,30 @@
     const anyOpen = modal.classList.contains("open") ||
       statsModal.classList.contains("open") ||
       wordCloudModal.classList.contains("open") ||
+      (shortcutsModal && shortcutsModal.classList.contains("open")) ||
+      (compareModal && compareModal.classList.contains("open")) ||
+      (starredExportModal && starredExportModal.classList.contains("open")) ||
       (galleryModal && galleryModal.classList.contains("open"));
     document.body.style.overflow = anyOpen ? "hidden" : "";
   }
 
+  function updateReadingProgress(active) {
+    if (!chatReadProgress || !chatReadProgressBar) return;
+    if (messagesEl.hidden || !active) {
+      chatReadProgress.hidden = true;
+      chatReadProgressBar.style.width = "0%";
+      return;
+    }
+    chatReadProgress.hidden = false;
+    const maxScroll = Math.max(0, messagesEl.scrollHeight - messagesEl.clientHeight);
+    const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (messagesEl.scrollTop / maxScroll) * 100)) : 100;
+    chatReadProgressBar.style.width = `${pct.toFixed(1)}%`;
+  }
+
   function updateJumpLatestVisibility() {
-    if (!jumpLatestBtn) return;
     const active = chats.find((c) => c.id === activeId);
+    updateReadingProgress(active);
+    if (!jumpLatestBtn) return;
     if (messagesEl.hidden || !active) {
       jumpLatestBtn.hidden = true;
       jumpLatestBtn.classList.remove("visible", "has-unread");
@@ -952,6 +1277,7 @@
       .map((d) => ({
         date: d.date,
         label: d.label,
+        ts: d.ts,
         count: d.count,
         mediaCount: d.mediaCount,
         participantsCount: d.senders.size
@@ -1190,6 +1516,7 @@
       closeWordCloudModal();
       searchInput.value = word;
       filterSelect.value = "all";
+      if (senderFilterSelect) senderFilterSelect.value = "";
       renderMessages(chat);
       showToast(`Filtered chat by "${word}"`, "info");
     };
@@ -1204,10 +1531,13 @@
   function openWordCloudModal() {
     const chat = chats.find((c) => c.id === activeId);
     if (!chat) return;
+    closeDateJumper();
     closeReactionPicker();
     closeMessageMenu();
     closeStatsModal();
     closeGalleryModal();
+    closeCompareModal();
+    closeStarredExportModal();
     const prevVal = wcParticipantSelect.value;
     wcParticipantSelect.innerHTML = `<option value="">All Participants</option>` +
       chat.senders.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
@@ -1223,53 +1553,50 @@
     syncBodyScrollLock();
   }
 
-  // Structured JSON Export
-  function exportChatJson(chat) {
-    if (!chat) {
-      showToast("Load a chat first to export JSON.", "error");
-      return;
-    }
-    try {
-      const stats = computeChatStats(chat);
-      const topWords = computeWordFrequencies(chat, { minLen: 3, filterStopWords: true, limit: 30 }).words;
+  // Structured JSON Payload Builder (shared by single-chat JSON & combined ZIP archive)
+  function buildStructuredChatPayload(chat) {
+    const stats = computeChatStats(chat);
+    const topWords = computeWordFrequencies(chat, { minLen: 3, filterStopWords: true, limit: 30 }).words;
 
-      const structuredMessages = chat.messages.map((m, idx) => {
-        const attName = extractAttachmentName(m.body);
-        const media = attName ? findMedia(chat, attName) : null;
-        const mediaCategory = getMessageMediaCategory(m, chat);
-        const cleanText = attName ? stripAttachmentMeta(m.body) : m.body;
-        const links = (m.body.match(/https?:\/\/[^\s<]+/gi) || []);
+    const structuredMessages = chat.messages.map((m, idx) => {
+      const attName = extractAttachmentName(m.body);
+      const media = attName ? findMedia(chat, attName) : null;
+      const mediaCategory = getMessageMediaCategory(m, chat);
+      const cleanText = attName ? stripAttachmentMeta(m.body) : m.body;
+      const links = (m.body.match(/https?:\/\/[^\s<]+/gi) || []);
 
-        return {
-          id: m.id,
-          index: idx + 1,
-          date: m.date,
-          time: m.time,
-          sender: m.sender,
-          isMe: Boolean(!m.system && chat.me && m.sender === chat.me),
-          type: m.system ? "system" : (mediaCategory || "text"),
-          text: cleanText,
-          rawBody: m.body,
-          attachment: attName
-            ? {
-                filename: attName,
-                category: mediaCategory || "documents",
-                mimeType: media ? media.mime : guessMime(attName),
-                sizeBytes: media ? media.size : null,
-                includedInArchive: Boolean(media)
-              }
-            : null,
-          links,
-          starred: Boolean(m.starred),
-          reactions: (m.reactions || []).map((r) => ({
-            emoji: r.emoji,
-            sender: r.sender,
-            source: r.source || "parsed"
-          }))
-        };
-      });
+      return {
+        id: m.id,
+        index: idx + 1,
+        date: m.date,
+        time: m.time,
+        sender: m.sender,
+        isMe: Boolean(!m.system && chat.me && m.sender === chat.me),
+        type: m.system ? "system" : (mediaCategory || "text"),
+        text: cleanText,
+        rawBody: m.body,
+        attachment: attName
+          ? {
+              filename: attName,
+              category: mediaCategory || "documents",
+              mimeType: media ? media.mime : guessMime(attName),
+              sizeBytes: media ? media.size : null,
+              includedInArchive: Boolean(media)
+            }
+          : null,
+        links,
+        starred: Boolean(m.starred),
+        reactions: (m.reactions || []).map((r) => ({
+          emoji: r.emoji,
+          sender: r.sender,
+          source: r.source || "parsed"
+        }))
+      };
+    });
 
-      const payload = {
+    return {
+      stats,
+      payload: {
         schemaVersion: "1.0",
         exportedAt: new Date().toISOString(),
         chat: {
@@ -1301,8 +1628,18 @@
           topWords
         },
         messages: structuredMessages
-      };
+      }
+    };
+  }
 
+  // Structured JSON Export
+  function exportChatJson(chat) {
+    if (!chat) {
+      showToast("Load a chat first to export JSON.", "error");
+      return;
+    }
+    try {
+      const { stats, payload } = buildStructuredChatPayload(chat);
       const jsonStr = JSON.stringify(payload, null, 2);
       const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -1323,6 +1660,71 @@
       showToast(`Exported ${fileName} (${formatNum(stats.totalMessages)} messages)`, "success");
     } catch (err) {
       showToast(`JSON export failed: ${err.message || "Unexpected error"}`, "error");
+    }
+  }
+
+  // Combined Multi-Chat + Extracted Media ZIP Archive Export (via JSZip)
+  let isExportingAllZip = false;
+  async function exportAllLoadedChatsZip(triggerBtn) {
+    if (isExportingAllZip) return;
+    if (!chats.length) {
+      showToast("Load at least one chat before exporting a combined ZIP archive.", "error");
+      return;
+    }
+    if (!window.ChatReportExporter || typeof window.ChatReportExporter.exportAllChatsZip !== "function") {
+      showToast("ZIP archive exporter is still loading. Please try again.", "error");
+      return;
+    }
+
+    isExportingAllZip = true;
+    const prevSidebarLabel = exportAllZipLabel ? exportAllZipLabel.textContent : "Export All ZIP";
+    const prevTriggerLabel = triggerBtn && triggerBtn !== exportAllZipBtn ? triggerBtn.textContent : "";
+
+    if (exportAllZipBtn) exportAllZipBtn.disabled = true;
+    if (triggerBtn && triggerBtn !== exportAllZipBtn) triggerBtn.disabled = true;
+
+    const setProgressLabel = (pct) => {
+      const text = `Packing ${pct}%…`;
+      if (exportAllZipLabel) exportAllZipLabel.textContent = text;
+      if (triggerBtn && triggerBtn !== exportAllZipBtn) triggerBtn.textContent = text;
+    };
+
+    try {
+      setProgressLabel(5);
+      const entries = chats.map((c) => {
+        const { stats, payload } = buildStructuredChatPayload(c);
+        return {
+          name: c.name,
+          txtContent: formatChatAsWhatsAppTxt(c),
+          jsonPayload: payload,
+          messageCount: stats.totalMessages,
+          starredCount: c.messages.filter((m) => !m.system && m.starred).length,
+          participantsCount: stats.participants.length,
+          mediaItems: c.mediaMap ? Array.from(c.mediaMap.values()) : []
+        };
+      });
+
+      const result = await window.ChatReportExporter.exportAllChatsZip(entries, {
+        onProgress: ({ percent }) => setProgressLabel(percent)
+      });
+
+      const sizeText = formatBytes(result.sizeBytes);
+      const mediaNote = result.mediaCount > 0 ? `, ${formatNum(result.mediaCount)} media` : "";
+      const skipNote = result.skippedMediaCount > 0 ? ` (${result.skippedMediaCount} skipped)` : "";
+      showToast(
+        `Exported ${result.fileName} (${result.chatCount} ${result.chatCount === 1 ? "chat" : "chats"}${mediaNote} · ${sizeText})${skipNote}`,
+        "success"
+      );
+    } catch (err) {
+      showToast(`Combined ZIP export failed: ${err.message || "Unexpected error"}`, "error");
+    } finally {
+      isExportingAllZip = false;
+      if (exportAllZipLabel) exportAllZipLabel.textContent = prevSidebarLabel;
+      if (exportAllZipBtn) exportAllZipBtn.disabled = chats.length === 0;
+      if (triggerBtn && triggerBtn !== exportAllZipBtn) {
+        triggerBtn.textContent = prevTriggerLabel;
+        triggerBtn.disabled = false;
+      }
     }
   }
 
@@ -1471,9 +1873,10 @@
     closeStatsModal();
     if (!dateStr) return;
     let pill = [...messagesEl.querySelectorAll(".date-pill")].find((el) => el.dataset.date === dateStr);
-    if (!pill && (searchInput.value.trim() || filterSelect.value !== "all")) {
+    if (!pill && (searchInput.value.trim() || filterSelect.value !== "all" || (senderFilterSelect && senderFilterSelect.value))) {
       searchInput.value = "";
       filterSelect.value = "all";
+      if (senderFilterSelect) senderFilterSelect.value = "";
       renderMessages(chat);
       pill = [...messagesEl.querySelectorAll(".date-pill")].find((el) => el.dataset.date === dateStr);
     }
@@ -1608,8 +2011,9 @@
     statsModalBody.querySelectorAll(".participant-row").forEach((btn) => {
       btn.onclick = () => {
         const sender = btn.getAttribute("data-sender") || "";
-        searchInput.value = sender;
+        searchInput.value = "";
         filterSelect.value = "all";
+        if (senderFilterSelect) senderFilterSelect.value = sender;
         closeStatsModal();
         renderMessages(chat);
       };
@@ -1631,10 +2035,13 @@
     const chat = chats.find((c) => c.id === activeId);
     if (!chat) return;
     showAllParticipants = false;
+    closeDateJumper();
     closeReactionPicker();
     closeMessageMenu();
     closeWordCloudModal();
     closeGalleryModal();
+    closeCompareModal();
+    closeStarredExportModal();
     statsModal.classList.add("open");
     syncBodyScrollLock();
     renderStatsModal(chat);
@@ -1937,7 +2344,7 @@
     } else if (media && media.url && isAudio) {
       addBtnItem(micIcon, "Play in Voice Playlist", () => {
         setSidebarMode("voice");
-        if (window.innerWidth <= 780) sidebar.classList.add("open");
+        if (window.innerWidth <= 780) setMobileSidebarOpen(true);
         const tIdx = voiceTracks.findIndex((t) => t.msgId === msg.id || t.name.toLowerCase() === media.name.toLowerCase());
         if (tIdx >= 0) playVoiceTrack(tIdx, true);
       });
@@ -2110,6 +2517,9 @@
     }
 
     syncStarredFilterUI(chat);
+    if (starredExportModal && starredExportModal.classList.contains("open")) {
+      renderStarredExportModal(chat);
+    }
     if (filterSelect.value === "starred" && !msg.starred) {
       const prevTop = messagesEl.scrollTop;
       renderMessages(chat, { preserveScroll: true, scrollTop: prevTop });
@@ -2117,11 +2527,13 @@
   }
 
   function removeChat(chatId) {
+    closeTagPicker();
     const idx = chats.findIndex((c) => c.id === chatId);
     if (idx < 0) return;
     if (activeId === chatId) {
       resetVoicePlayer();
       closeGalleryModal();
+      closeStarredExportModal();
     }
     const [removed] = chats.splice(idx, 1);
     if (removed && removed.mediaMap) {
@@ -2133,9 +2545,13 @@
       activeId = chats[idx] ? chats[idx].id : (chats[idx - 1] ? chats[idx - 1].id : null);
       searchInput.value = "";
       filterSelect.value = "all";
+      if (senderFilterSelect) senderFilterSelect.value = "";
     }
     renderSidebar();
     renderChat();
+    if (compareModal && compareModal.classList.contains("open")) {
+      renderCompareModal();
+    }
     showToast(`Closed "${removed.name}"`, "info");
   }
 
@@ -2234,7 +2650,8 @@
                 const prev = mediaMap.get(base);
                 if (prev && prev.url) URL.revokeObjectURL(prev.url);
               }
-              mediaMap.set(base, { url: URL.createObjectURL(new Blob([v], { type: mime })), size: v.length, mime, name: base });
+              const blob = new Blob([v], { type: mime });
+              mediaMap.set(base, { url: URL.createObjectURL(blob), blob, size: v.length, mime, name: base });
             }
             chatName = file.name.replace(/\.zip$/i, "").replace(/^WhatsApp Chat with\s+/i, "");
           } else if (lower.endsWith(".txt")) {
@@ -2285,6 +2702,7 @@
               unreadCount: 0
             };
             applySavedStars(newChat);
+            applySavedTags(newChat);
             chats.push(newChat);
             activeId = id;
             updatedInfo = null;
@@ -2300,13 +2718,25 @@
     }
 
     if (loadedCount > 0) {
+      const newlyActive = chats.find((c) => c.id === activeId);
+      if (activeTagFilter !== "all" && newlyActive && !(Array.isArray(newlyActive.tags) && newlyActive.tags.includes(activeTagFilter))) {
+        activeTagFilter = "all";
+      }
+      setMobileSidebarOpen(false);
       searchInput.value = "";
       filterSelect.value = "all";
+      if (senderFilterSelect) senderFilterSelect.value = "";
       renderSidebar();
       if (updatedInfo && updatedInfo.preserveReadingPos) {
         renderChat({ preserveScroll: true, scrollTop: prevScrollTop });
       } else {
         renderChat({ isNewLoad: true });
+      }
+      if (compareModal && compareModal.classList.contains("open")) {
+        if (chats.length >= 2 && activeId && compareIdA && compareIdA !== activeId) {
+          compareIdB = activeId;
+        }
+        renderCompareModal();
       }
       if (updatedInfo && updatedInfo.delta > 0) {
         showToast(
@@ -2361,6 +2791,7 @@
       const blob = new Blob([svg], { type: "image/svg+xml" });
       mediaMap.set(name, {
         url: URL.createObjectURL(blob),
+        blob,
         size: blob.size,
         mime: "image/svg+xml",
         name
@@ -2416,6 +2847,7 @@
       const blob = synthesizeDemoWav(notes);
       mediaMap.set(name, {
         url: URL.createObjectURL(blob),
+        blob,
         size: blob.size,
         mime: "audio/wav",
         name
@@ -2444,6 +2876,7 @@
     const docBlob = new Blob([docText], { type: "text/plain" });
     mediaMap.set("Release-Notes.txt", {
       url: URL.createObjectURL(docBlob),
+      blob: docBlob,
       size: docBlob.size,
       mime: "text/plain",
       name: "Release-Notes.txt"
@@ -2458,6 +2891,7 @@
     ]);
     mediaMap.set("Sprint4-Report.pdf", {
       url: URL.createObjectURL(pdfBlob),
+      blob: pdfBlob,
       size: pdfBlob.size,
       mime: "application/pdf",
       name: "Sprint4-Report.pdf"
@@ -2469,6 +2903,7 @@
     });
     mediaMap.set("Project-Brief.docx", {
       url: URL.createObjectURL(docxBlob),
+      blob: docxBlob,
       size: docxBlob.size,
       mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       name: "Project-Brief.docx"
@@ -2525,6 +2960,7 @@
       activeId = existingDemo.id;
       searchInput.value = "";
       filterSelect.value = "all";
+      if (senderFilterSelect) senderFilterSelect.value = "";
       renderSidebar();
       renderChat();
       return;
@@ -2587,20 +3023,99 @@
       unreadCount: 0
     };
     applySavedStars(demoChat, { defaultDemoStars: true });
+    applySavedTags(demoChat, { defaultTags: ["work"] });
     chats.push(demoChat);
     activeId = id;
     searchInput.value = "";
     filterSelect.value = "all";
+    if (senderFilterSelect) senderFilterSelect.value = "";
+    setMobileSidebarOpen(false);
     renderSidebar();
     renderChat({ isNewLoad: true });
   }
 
+  function renderSidebarTagBar() {
+    if (!sidebarTagFilterBar) return;
+    if (chats.length === 0) {
+      sidebarTagFilterBar.hidden = true;
+      sidebarTagFilterBar.innerHTML = "";
+      activeTagFilter = "all";
+      return;
+    }
+    sidebarTagFilterBar.hidden = false;
+    sidebarTagFilterBar.innerHTML = "";
+
+    const makePill = (id, label, color, count) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sidebar-tag-pill" + (activeTagFilter === id ? " active" : "");
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(activeTagFilter === id));
+      if (color) btn.style.setProperty("--tag-color", color);
+      btn.innerHTML = `${color ? `<span class="sidebar-tag-dot" style="--tag-color:${color}"></span>` : ""}<span>${escapeHtml(label)}</span><span class="sidebar-tag-count">${count}</span>`;
+      btn.onclick = () => {
+        activeTagFilter = id;
+        renderSidebar();
+      };
+      return btn;
+    };
+
+    sidebarTagFilterBar.appendChild(makePill("all", "All", "", chats.length));
+    for (const tag of CHAT_TAGS) {
+      const cnt = chats.filter((c) => Array.isArray(c.tags) && c.tags.includes(tag.id)).length;
+      sidebarTagFilterBar.appendChild(makePill(tag.id, tag.label, tag.color, cnt));
+    }
+  }
+
   function renderSidebar() {
     if (sidebarChatsCount) sidebarChatsCount.textContent = String(chats.length);
+    if (sidebarArchiveBar) {
+      const hasChats = chats.length > 0;
+      sidebarArchiveBar.hidden = !hasChats;
+      if (hasChats && sidebarArchiveMeta) {
+        const totalFiles = chats.reduce((acc, c) => acc + (c.mediaMap ? c.mediaMap.size : 0), 0);
+        sidebarArchiveMeta.textContent = `${chats.length} ${chats.length === 1 ? "chat" : "chats"} · ${formatNum(totalFiles)} ${totalFiles === 1 ? "file" : "files"}`;
+      }
+      if (exportAllZipBtn && !isExportingAllZip) {
+        exportAllZipBtn.disabled = !hasChats;
+      }
+    }
+    renderSidebarTagBar();
+
     chatList.innerHTML = "";
-    for (const c of chats) {
+    const filteredChats = activeTagFilter === "all"
+      ? chats
+      : chats.filter((c) => Array.isArray(c.tags) && c.tags.includes(activeTagFilter));
+
+    if (chats.length > 0 && filteredChats.length === 0) {
+      const tagDef = CHAT_TAG_MAP.get(activeTagFilter);
+      const emptyEl = document.createElement("div");
+      emptyEl.className = "voice-empty";
+      emptyEl.innerHTML = `
+        <strong>No "${escapeHtml(tagDef ? tagDef.label : activeTagFilter)}" chats yet</strong>
+        <span>Tap the tag icon on any chat to organize backups by Family, Work, Friends, Personal, or Important.</span>
+      `;
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "btn btn-ghost btn-sm";
+      resetBtn.style.marginTop = "8px";
+      resetBtn.textContent = "Show all chats";
+      resetBtn.onclick = () => {
+        activeTagFilter = "all";
+        renderSidebar();
+      };
+      emptyEl.appendChild(resetBtn);
+      chatList.appendChild(emptyEl);
+      return;
+    }
+
+    for (const c of filteredChats) {
+      const primaryTag = getPrimaryTagDef(c);
       const div = document.createElement("div");
-      div.className = "chat-item" + (c.id === activeId ? " active" : "");
+      div.className = "chat-item" + (c.id === activeId ? " active" : "") + (primaryTag ? " has-tag-accent" : "");
+      if (primaryTag) {
+        div.style.setProperty("--chat-tag-color", primaryTag.color);
+      }
 
       const main = document.createElement("div");
       main.className = "chat-item-main";
@@ -2612,9 +3127,10 @@
           closeGalleryModal();
         }
         activeId = c.id;
-        sidebar.classList.remove("open");
+        setMobileSidebarOpen(false);
         searchInput.value = "";
         filterSelect.value = "all";
+        if (senderFilterSelect) senderFilterSelect.value = "";
         renderSidebar();
         renderChat();
       };
@@ -2630,6 +3146,37 @@
       main.innerHTML = `<div class="chat-name"></div><div class="chat-meta"><span>${formatNum(msgCount)} msgs · ${formatNum(c.mediaMap.size)} files</span><span>${last ? escapeHtml(last.date) : ""}</span></div>`;
       main.querySelector(".chat-name").textContent = c.name;
 
+      const chatTags = Array.isArray(c.tags) ? c.tags : [];
+      if (chatTags.length > 0) {
+        const tagsRow = document.createElement("div");
+        tagsRow.className = "chat-item-tags";
+        for (const tid of chatTags) {
+          const def = CHAT_TAG_MAP.get(tid);
+          if (!def) continue;
+          const chip = document.createElement("span");
+          chip.className = "chat-tag-chip";
+          chip.style.setProperty("--tag-color", def.color);
+          chip.innerHTML = `<span class="chat-tag-chip-dot" style="--tag-color:${def.color}"></span><span>${escapeHtml(def.label)}</span>`;
+          tagsRow.appendChild(chip);
+        }
+        main.appendChild(tagsRow);
+      }
+
+      const actionsWrap = document.createElement("div");
+      actionsWrap.className = "chat-item-actions";
+
+      const tagBtn = document.createElement("button");
+      tagBtn.type = "button";
+      tagBtn.className = "chat-tag-btn" + (chatTags.length ? " has-tags" : "");
+      if (primaryTag) tagBtn.style.setProperty("--chat-tag-color", primaryTag.color);
+      tagBtn.title = chatTags.length ? `Edit tags for ${c.name}` : `Tag ${c.name} (Family, Work, Friends…)`;
+      tagBtn.setAttribute("aria-label", `Tag ${c.name}`);
+      tagBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="${chatTags.length ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>`;
+      tagBtn.onclick = (e) => {
+        e.stopPropagation();
+        openChatTagPicker(c, tagBtn);
+      };
+
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "chat-remove-btn";
@@ -2641,8 +3188,11 @@
         removeChat(c.id);
       };
 
+      actionsWrap.appendChild(tagBtn);
+      actionsWrap.appendChild(delBtn);
+
       div.appendChild(main);
-      div.appendChild(delBtn);
+      div.appendChild(actionsWrap);
       chatList.appendChild(div);
     }
   }
@@ -2657,10 +3207,16 @@
   }
 
   function renderChat(opts = {}) {
+    closeDateJumper();
     closeReactionPicker();
     closeMessageMenu();
+    closeTagPicker();
+    closeMobileHeaderPanels();
     const chat = chats.find((c) => c.id === activeId);
     if (!chat) {
+      pauseInlineMedia(null);
+      messagesEl.innerHTML = "";
+      refreshSearchMatches("");
       chatHeader.hidden = true;
       messagesEl.hidden = true;
       emptyState.hidden = false;
@@ -2674,12 +3230,19 @@
     chatHeader.hidden = false;
     messagesEl.hidden = false;
     chatTitle.textContent = chat.name;
+    renderChatHeaderMeta(chat);
 
     meSelect.innerHTML = `<option value="">(All Left)</option>` + chat.senders.map((s) => `<option value="${escapeHtml(s)}"${s === chat.me ? " selected" : ""}>${escapeHtml(s)}</option>`).join("");
     meSelect.onchange = () => {
       chat.me = meSelect.value;
       renderMessages(chat, { preserveScroll: true, scrollTop: messagesEl.scrollTop });
     };
+
+    if (senderFilterSelect) {
+      const prevSender = senderFilterSelect.value;
+      senderFilterSelect.innerHTML = `<option value="">All Senders</option>` + chat.senders.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      senderFilterSelect.value = chat.senders.includes(prevSender) ? prevSender : "";
+    }
 
     renderSidebarStats(chat);
     renderVoicePlaylist(chat);
@@ -2690,13 +3253,293 @@
     renderMessages(chat, opts);
   }
 
+  // Search match navigation state
+  let searchMatchNodes = [];
+  let searchMatchIdx = -1;
+
+  function highlightPlainText(text, query) {
+    const escaped = escapeHtml(text || "");
+    if (!query) return escaped;
+    const re = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
+    return escaped.replace(re, "<mark>$1</mark>");
+  }
+
+  function activateSearchMatch(idx, scrollIntoView = true) {
+    if (!searchMatchNodes.length) {
+      searchMatchIdx = -1;
+      if (searchMatchCount) searchMatchCount.textContent = "0 / 0";
+      if (searchPrevBtn) searchPrevBtn.disabled = true;
+      if (searchNextBtn) searchNextBtn.disabled = true;
+      return;
+    }
+    searchMatchNodes.forEach((n) => n.classList.remove("active-match"));
+    const total = searchMatchNodes.length;
+    searchMatchIdx = ((idx % total) + total) % total;
+    const target = searchMatchNodes[searchMatchIdx];
+    target.classList.add("active-match");
+    if (searchMatchCount) searchMatchCount.textContent = `${searchMatchIdx + 1} / ${total}`;
+    if (searchPrevBtn) searchPrevBtn.disabled = total <= 1;
+    if (searchNextBtn) searchNextBtn.disabled = total <= 1;
+    if (scrollIntoView) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function refreshSearchMatches(query) {
+    searchMatchNodes = [];
+    searchMatchIdx = -1;
+    if (!searchNavWrap) return;
+    if (!query) {
+      searchNavWrap.hidden = true;
+      return;
+    }
+    searchMatchNodes = Array.from(messagesEl.querySelectorAll("mark"));
+    searchNavWrap.hidden = false;
+    activateSearchMatch(0, false);
+  }
+
+  function stepSearchMatch(delta) {
+    if (!searchMatchNodes.length) return;
+    activateSearchMatch(searchMatchIdx + delta, true);
+  }
+
+  // Inline WhatsApp-style Voice Note Bubble Player with granular 0.75x – 2x speeds
+  const INLINE_VOICE_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+
+  function buildWaveformHeights(seedText, count = 28) {
+    let hash = 2166136261;
+    const s = String(seedText || "voice");
+    for (let i = 0; i < s.length; i++) {
+      hash ^= s.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const bars = [];
+    for (let i = 0; i < count; i++) {
+      hash ^= (hash << 13);
+      hash ^= (hash >>> 17);
+      hash ^= (hash << 5);
+      const norm = ((hash >>> 0) % 1000) / 1000;
+      const envelope = 0.45 + 0.55 * Math.sin(((i + 0.5) / count) * Math.PI);
+      const pct = Math.round((0.22 + norm * 0.78) * envelope * 100);
+      bars.push(Math.max(18, Math.min(100, pct)));
+    }
+    return bars;
+  }
+
+  function renderVoiceBubblePlayer(media) {
+    const wrap = document.createElement("div");
+    wrap.className = "voice-bubble-player";
+
+    const aud = document.createElement("audio");
+    aud.src = media.url;
+    aud.preload = "metadata";
+    aud.hidden = true;
+
+    let currentRate = 1;
+    let isScrubbing = false;
+
+    const mainRow = document.createElement("div");
+    mainRow.className = "voice-bubble-main";
+
+    const playBtn = document.createElement("button");
+    playBtn.type = "button";
+    playBtn.className = "voice-bubble-play";
+    playBtn.title = "Play voice note";
+    playBtn.setAttribute("aria-label", `Play ${media.name}`);
+    const playSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>`;
+    const pauseSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
+    playBtn.innerHTML = playSvg;
+
+    const bodyCol = document.createElement("div");
+    bodyCol.className = "voice-bubble-body";
+
+    const waveWrap = document.createElement("div");
+    waveWrap.className = "voice-wave-wrap";
+
+    const waveBarsEl = document.createElement("div");
+    waveBarsEl.className = "voice-wave-bars";
+    waveBarsEl.setAttribute("aria-hidden", "true");
+    const barHeights = buildWaveformHeights(media.name, 28);
+    const barEls = barHeights.map((h) => {
+      const b = document.createElement("span");
+      b.className = "voice-wave-bar";
+      b.style.height = `${h}%`;
+      waveBarsEl.appendChild(b);
+      return b;
+    });
+
+    const range = document.createElement("input");
+    range.type = "range";
+    range.className = "voice-bubble-range";
+    range.min = "0";
+    range.max = "1000";
+    range.step = "1";
+    range.value = "0";
+    range.setAttribute("aria-label", `Seek ${media.name}`);
+
+    const focusRing = document.createElement("span");
+    focusRing.className = "voice-wave-focus-ring";
+    focusRing.setAttribute("aria-hidden", "true");
+
+    waveWrap.appendChild(waveBarsEl);
+    waveWrap.appendChild(range);
+    waveWrap.appendChild(focusRing);
+
+    const metaRow = document.createElement("div");
+    metaRow.className = "voice-bubble-meta";
+    const timeLabel = document.createElement("span");
+    timeLabel.className = "voice-bubble-time";
+    timeLabel.textContent = "0:00";
+    const fileLabel = document.createElement("span");
+    fileLabel.className = "voice-bubble-fname";
+    fileLabel.title = media.name;
+    fileLabel.textContent = media.name;
+    metaRow.appendChild(timeLabel);
+    metaRow.appendChild(fileLabel);
+
+    bodyCol.appendChild(waveWrap);
+    bodyCol.appendChild(metaRow);
+
+    mainRow.appendChild(playBtn);
+    mainRow.appendChild(bodyCol);
+
+    const footerRow = document.createElement("div");
+    footerRow.className = "voice-bubble-footer";
+
+    const speedGroup = document.createElement("div");
+    speedGroup.className = "voice-speed-group";
+    speedGroup.setAttribute("role", "group");
+    speedGroup.setAttribute("aria-label", "Voice note playback speed");
+
+    const speedButtons = INLINE_VOICE_SPEEDS.map((rate) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "voice-speed-pill" + (rate === currentRate ? " active" : "");
+      btn.dataset.speed = String(rate);
+      btn.setAttribute("aria-pressed", String(rate === currentRate));
+      btn.title = `Set playback speed to ${rate}x`;
+      btn.textContent = `${rate}×`;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        currentRate = rate;
+        aud.playbackRate = currentRate;
+        speedButtons.forEach((sb) => {
+          const isAct = Number(sb.dataset.speed) === currentRate;
+          sb.classList.toggle("active", isAct);
+          sb.setAttribute("aria-pressed", String(isAct));
+        });
+      };
+      speedGroup.appendChild(btn);
+      return btn;
+    });
+
+    const dlLink = document.createElement("a");
+    dlLink.className = "voice-bubble-dl";
+    dlLink.href = media.url;
+    dlLink.download = media.name;
+    dlLink.title = `Download ${media.name}`;
+    dlLink.setAttribute("aria-label", `Download ${media.name}`);
+    dlLink.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`;
+
+    footerRow.appendChild(speedGroup);
+    footerRow.appendChild(dlLink);
+
+    const paintProgress = (ratio) => {
+      const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+      const filledCount = Math.round(clamped * barEls.length);
+      for (let i = 0; i < barEls.length; i++) {
+        barEls[i].classList.toggle("played", i < filledCount);
+      }
+      if (!isScrubbing) {
+        range.value = String(Math.round(clamped * 1000));
+      }
+    };
+
+    const updateTimeText = () => {
+      const dur = Number.isFinite(aud.duration) && aud.duration > 0 ? aud.duration : 0;
+      const cur = Number.isFinite(aud.currentTime) && aud.currentTime >= 0 ? aud.currentTime : 0;
+      if (dur > 0) {
+        timeLabel.textContent = `${formatDuration(cur)} / ${formatDuration(dur)}`;
+        paintProgress(cur / dur);
+      } else {
+        timeLabel.textContent = formatDuration(cur);
+      }
+    };
+
+    const syncPlayUI = () => {
+      const playing = !aud.paused && !aud.ended;
+      playBtn.classList.toggle("playing", playing);
+      playBtn.innerHTML = playing ? pauseSvg : playSvg;
+      playBtn.title = playing ? "Pause voice note" : "Play voice note";
+      playBtn.setAttribute("aria-label", playing ? `Pause ${media.name}` : `Play ${media.name}`);
+    };
+
+    playBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (aud.paused || aud.ended) {
+        aud.playbackRate = currentRate;
+        aud.play().catch(() => {
+          showToast(`Unable to play "${media.name}" in this browser.`, "error");
+        });
+      } else {
+        aud.pause();
+      }
+    };
+
+    range.addEventListener("input", () => {
+      isScrubbing = true;
+      const ratio = Number(range.value) / 1000;
+      paintProgress(ratio);
+      if (Number.isFinite(aud.duration) && aud.duration > 0) {
+        const previewSec = ratio * aud.duration;
+        timeLabel.textContent = `${formatDuration(previewSec)} / ${formatDuration(aud.duration)}`;
+      }
+    });
+    range.addEventListener("change", () => {
+      const ratio = Number(range.value) / 1000;
+      if (Number.isFinite(aud.duration) && aud.duration > 0) {
+        aud.currentTime = ratio * aud.duration;
+      }
+      isScrubbing = false;
+      updateTimeText();
+    });
+
+    aud.addEventListener("loadedmetadata", () => {
+      aud.playbackRate = currentRate;
+      updateTimeText();
+    });
+    aud.addEventListener("durationchange", updateTimeText);
+    aud.addEventListener("play", () => {
+      aud.playbackRate = currentRate;
+      syncPlayUI();
+    });
+    aud.addEventListener("pause", syncPlayUI);
+    aud.addEventListener("timeupdate", () => {
+      if (!isScrubbing) updateTimeText();
+    });
+    aud.addEventListener("ended", () => {
+      syncPlayUI();
+      paintProgress(0);
+      const dur = Number.isFinite(aud.duration) && aud.duration > 0 ? aud.duration : 0;
+      timeLabel.textContent = dur > 0 ? `0:00 / ${formatDuration(dur)}` : "0:00";
+    });
+
+    wrap.appendChild(aud);
+    wrap.appendChild(mainRow);
+    wrap.appendChild(footerRow);
+    return wrap;
+  }
+
   function renderMessages(chat, opts = {}) {
+    closeDateJumper();
     closeReactionPicker();
     closeMessageMenu();
     syncStarredFilterUI(chat);
     const q = searchInput.value.trim().toLowerCase();
     const filter = filterSelect.value;
-    const isFiltered = Boolean(q || filter !== "all");
+    const senderFilter = senderFilterSelect ? senderFilterSelect.value : "";
+    const isFiltered = Boolean(q || filter !== "all" || senderFilter);
+    pauseInlineMedia(null);
     messagesEl.innerHTML = "";
     let lastDate = "";
     let renderedUserMsgs = 0;
@@ -2706,6 +3549,7 @@
     for (const m of chat.messages) {
       const attName = extractAttachmentName(m.body);
       const hasOmittedMedia = !attName && Boolean(detectOmittedMediaCategory(m.body));
+      if (senderFilter && (m.system || m.sender !== senderFilter)) continue;
       if (filter === "media" && !attName && !hasOmittedMedia) continue;
       if (filter === "links" && !/https?:\/\//i.test(m.body)) continue;
       if (filter === "reactions" && (!m.reactions || m.reactions.length === 0)) continue;
@@ -2715,9 +3559,22 @@
       if (m.date !== lastDate) {
         lastDate = m.date;
         const dp = document.createElement("div");
-        dp.className = "date-pill";
+        dp.className = "date-pill clickable";
         dp.dataset.date = m.date;
         dp.textContent = m.date;
+        dp.title = "Click to jump to any date in this chat";
+        dp.setAttribute("role", "button");
+        dp.setAttribute("tabindex", "0");
+        dp.onclick = (e) => {
+          e.stopPropagation();
+          openDateJumper(chat, m.date, dp);
+        };
+        dp.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDateJumper(chat, m.date, dp);
+          }
+        };
         frag.appendChild(dp);
       }
       if (m.system) {
@@ -2746,7 +3603,8 @@
         const sn = document.createElement("div");
         sn.className = "sender";
         sn.style.color = senderColor(m.sender);
-        sn.textContent = m.sender;
+        if (q) sn.innerHTML = highlightPlainText(m.sender, q);
+        else sn.textContent = m.sender;
         bubble.appendChild(sn);
       }
 
@@ -2796,10 +3654,7 @@
         } else if (media.mime.startsWith("audio/")) {
           const box = document.createElement("div");
           box.className = "media-box";
-          const aud = document.createElement("audio");
-          aud.src = media.url;
-          aud.controls = true;
-          box.appendChild(aud);
+          box.appendChild(renderVoiceBubblePlayer(media));
           bubble.appendChild(box);
         } else {
           bubble.appendChild(renderWhatsAppDocCard(media));
@@ -2901,22 +3756,29 @@
     if (renderedAny === 0 && isFiltered) {
       const emptyBox = document.createElement("div");
       emptyBox.className = "filter-empty-state";
+      const filterDescParts = [];
+      if (senderFilter) filterDescParts.push(`Sender: ${senderFilter}`);
+      if (filter !== "all") filterDescParts.push(`Filter: ${filterSelect.options[filterSelect.selectedIndex].text}`);
+      if (q) filterDescParts.push(`Search: "${searchInput.value.trim()}"`);
       emptyBox.innerHTML = `
-        <p>${filter === "starred" && !q ? "No starred messages yet." : "No messages match your current filter."}</p>
-        <span>${filter === "starred" && !q ? "Hover any message bubble and click the star icon to bookmark important messages." : (q ? `Search: "${escapeHtml(searchInput.value.trim())}"` : `Filter: ${escapeHtml(filterSelect.options[filterSelect.selectedIndex].text)}`)}</span>
+        <p>${filter === "starred" && !q && !senderFilter ? "No starred messages yet." : "No messages match your current filter."}</p>
+        <span>${filter === "starred" && !q && !senderFilter ? "Hover any message bubble and click the star icon to bookmark important messages." : escapeHtml(filterDescParts.join(" · "))}</span>
         <button class="btn btn-ghost btn-sm" type="button">Reset filters</button>
       `;
       emptyBox.querySelector("button").onclick = () => {
         searchInput.value = "";
         filterSelect.value = "all";
+        if (senderFilterSelect) senderFilterSelect.value = "";
         renderMessages(chat);
       };
       messagesEl.appendChild(emptyBox);
+      refreshSearchMatches(q);
       updateJumpLatestVisibility();
       return;
     }
 
     messagesEl.appendChild(frag);
+    refreshSearchMatches(q);
     if (opts.preserveScroll && typeof opts.scrollTop === "number") {
       messagesEl.scrollTop = opts.scrollTop;
       updateJumpLatestVisibility();
@@ -3049,14 +3911,15 @@
   function jumpToMessage(chat, msgId) {
     if (!chat || !msgId) return;
     let row = [...messagesEl.querySelectorAll(".row")].find((el) => el.dataset.msgId === msgId);
-    if (!row && (searchInput.value.trim() || filterSelect.value !== "all")) {
+    if (!row && (searchInput.value.trim() || filterSelect.value !== "all" || (senderFilterSelect && senderFilterSelect.value))) {
       searchInput.value = "";
       filterSelect.value = "all";
+      if (senderFilterSelect) senderFilterSelect.value = "";
       renderMessages(chat);
       row = [...messagesEl.querySelectorAll(".row")].find((el) => el.dataset.msgId === msgId);
     }
     if (row) {
-      sidebar.classList.remove("open");
+      setMobileSidebarOpen(false);
       row.scrollIntoView({ behavior: "smooth", block: "center" });
       row.classList.add("jump-highlight");
       setTimeout(() => row.classList.remove("jump-highlight"), 1900);
@@ -3386,6 +4249,16 @@
     populateGalleryExtOptions();
     applyGalleryFilters();
     updateGalleryFilterButtons();
+    if (galleryVoiceZipBtn) {
+      const showVoiceZip = galleryFilter === "voice" && voiceTracks.length > 0;
+      galleryVoiceZipBtn.hidden = !showVoiceZip;
+      if (showVoiceZip && galleryVoiceZipLabel && !isBundlingVoiceZip) {
+        const opusCount = voiceTracks.filter((t) => /\.(opus|ogg|oga)$/i.test(t.name) || String(t.mime || "").includes("opus")).length;
+        galleryVoiceZipLabel.textContent = opusCount > 0
+          ? `OPUS ZIP (${voiceTracks.length})`
+          : `Voice ZIP (${voiceTracks.length})`;
+      }
+    }
 
     if (galleryAllItems.length === 0) {
       galleryGridBody.innerHTML = `
@@ -3583,7 +4456,7 @@
             plBtn.onclick = () => {
               closeGalleryModal();
               setSidebarMode("voice");
-              if (window.innerWidth <= 780) sidebar.classList.add("open");
+              if (window.innerWidth <= 780) setMobileSidebarOpen(true);
               const tIdx = voiceTracks.findIndex((vt) => (item.msgId && vt.msgId === item.msgId) || vt.name.toLowerCase() === item.name.toLowerCase());
               if (tIdx >= 0) playVoiceTrack(tIdx, true);
             };
@@ -3748,7 +4621,7 @@
             const openVoice = () => {
               closeGalleryModal();
               setSidebarMode("voice");
-              if (window.innerWidth <= 780) sidebar.classList.add("open");
+              if (window.innerWidth <= 780) setMobileSidebarOpen(true);
               const tIdx = voiceTracks.findIndex((vt) => (item.msgId && vt.msgId === item.msgId) || vt.name.toLowerCase() === item.name.toLowerCase());
               if (tIdx >= 0) playVoiceTrack(tIdx, true);
             };
@@ -4024,10 +4897,13 @@
   function openGalleryModal(opts = {}) {
     const chat = chats.find((c) => c.id === activeId);
     if (!chat) return;
+    closeDateJumper();
     closeReactionPicker();
     closeMessageMenu();
     closeStatsModal();
     closeWordCloudModal();
+    closeCompareModal();
+    closeStarredExportModal();
 
     galleryOpenedFromChat = Boolean(opts.fromChat);
     galleryFilter = opts.initialTab || "all";
@@ -4068,7 +4944,7 @@
   // =========================================================================
   // Dedicated Voice Note Player Playlist Sidebar Mode
   // =========================================================================
-  const VOICE_SPEEDS = [1, 1.25, 1.5, 2];
+  const VOICE_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
   const playlistAudio = new Audio();
   playlistAudio.preload = "metadata";
 
@@ -4135,6 +5011,7 @@
         msgId: m.id,
         name: media.name,
         url: media.url,
+        blob: media.blob || null,
         mime: media.mime,
         size: media.size,
         sender: m.sender || "Unknown",
@@ -4154,6 +5031,7 @@
         msgId: null,
         name: media.name,
         url: media.url,
+        blob: media.blob || null,
         mime: media.mime,
         size: media.size,
         sender: "Archive",
@@ -4322,11 +5200,15 @@
     }
 
     const totalSize = voiceTracks.reduce((sum, t) => sum + (t.size || 0), 0);
+    const opusCount = voiceTracks.filter((t) => /\.(opus|ogg|oga)$/i.test(t.name) || String(t.mime || "").includes("opus")).length;
     voicePlaylistTitle.textContent = chat.name;
     voicePlaylistSub.textContent = voiceTracks.length
-      ? `${formatNum(voiceTracks.length)} ${voiceTracks.length === 1 ? "voice note" : "voice notes"} · ${formatBytes(totalSize)}`
+      ? `${formatNum(voiceTracks.length)} ${voiceTracks.length === 1 ? "voice note" : "voice notes"}${opusCount > 0 ? ` (${opusCount} OPUS)` : ""} · ${formatBytes(totalSize)}`
       : "No OPUS / audio voice notes in archive";
-    voiceDownloadAllBtn.disabled = voiceTracks.length === 0;
+    voiceDownloadAllBtn.disabled = voiceTracks.length === 0 || isBundlingVoiceZip;
+    if (voiceDownloadAllLabel && !isBundlingVoiceZip) {
+      voiceDownloadAllLabel.textContent = opusCount > 0 ? `OPUS ZIP (${voiceTracks.length})` : `Voice ZIP (${voiceTracks.length})`;
+    }
 
     if (voiceTracks.length === 0) {
       voiceDeck.hidden = true;
@@ -4407,54 +5289,86 @@
     probeTrackDurations(voiceTracks);
   }
 
-  async function downloadAllVoiceNotes() {
+  let isBundlingVoiceZip = false;
+
+  async function downloadAllVoiceNotes(opts = {}) {
+    if (isBundlingVoiceZip) return;
     const chat = chats.find((c) => c.id === activeId);
     if (!chat || voiceTracks.length === 0) return;
 
-    if (voiceTracks.length === 1) {
-      const a = document.createElement("a");
-      a.href = voiceTracks[0].url;
-      a.download = voiceTracks[0].name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      showToast(`Downloading ${voiceTracks[0].name}`, "success");
-      return;
-    }
-
-    const labelEl = voiceDownloadAllBtn.querySelector("span");
-    const prevLabel = labelEl ? labelEl.textContent : "All";
-    voiceDownloadAllBtn.disabled = true;
-    if (labelEl) labelEl.textContent = "Zipping…";
+    const opusOnly = Boolean(opts && opts.opusOnly);
+    isBundlingVoiceZip = true;
+    if (voiceDownloadAllBtn) voiceDownloadAllBtn.disabled = true;
+    if (galleryVoiceZipBtn) galleryVoiceZipBtn.disabled = true;
+    if (voiceDownloadAllLabel) voiceDownloadAllLabel.textContent = "Zipping 0%…";
+    if (galleryVoiceZipLabel) galleryVoiceZipLabel.textContent = "Zipping 0%…";
 
     try {
-      const entries = [];
-      for (const track of voiceTracks) {
-        const res = await fetch(track.url);
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        entries.push({ name: track.name, bytes });
-      }
-      const zipBlob = buildStoreZip(entries);
-      const zipUrl = URL.createObjectURL(zipBlob);
-      const safeChat = (chat.name || "whatsapp-chat")
-        .replace(/[^a-z0-9_\-]+/gi, "-")
-        .replace(/^-+|-+$/g, "")
-        .toLowerCase() || "whatsapp-chat";
-      const fileName = `${safeChat}-voice-notes.zip`;
+      const exporter = window.ChatReportExporter;
+      if (exporter && typeof exporter.exportVoiceNotesZip === "function") {
+        const payloadTracks = voiceTracks.map((t) => ({
+          name: t.name,
+          url: t.url,
+          blob: t.blob || (t.media && t.media.blob) || null,
+          mime: t.mime,
+          sender: t.sender,
+          date: t.date,
+          time: t.time,
+          durationSec: t.media && Number.isFinite(t.media.durationSec) ? t.media.durationSec : null
+        }));
+        const result = await exporter.exportVoiceNotesZip(
+          { name: chat.name },
+          payloadTracks,
+          {
+            opusOnly,
+            onProgress: ({ percent }) => {
+              const txt = `Zipping ${Math.min(99, Math.max(0, percent || 0))}%…`;
+              if (voiceDownloadAllLabel) voiceDownloadAllLabel.textContent = txt;
+              if (galleryVoiceZipLabel) galleryVoiceZipLabel.textContent = txt;
+            }
+          }
+        );
+        const opusNote = result.opusCount > 0 ? `, ${result.opusCount} OPUS` : "";
+        showToast(
+          `Bundled ${result.fileName} (${result.trackCount} ${result.trackCount === 1 ? "voice note" : "voice notes"}${opusNote} · ${formatBytes(result.sizeBytes)})`,
+          "success"
+        );
+      } else {
+        const entries = [];
+        for (const track of voiceTracks) {
+          const res = await fetch(track.url);
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          entries.push({ name: track.name, bytes });
+        }
+        const zipBlob = buildStoreZip(entries);
+        const zipUrl = URL.createObjectURL(zipBlob);
+        const safeChat = (chat.name || "whatsapp-chat")
+          .replace(/[^a-z0-9_\-]+/gi, "-")
+          .replace(/^-+|-+$/g, "")
+          .toLowerCase() || "whatsapp-chat";
+        const fileName = `${safeChat}-voice-notes.zip`;
 
-      const a = document.createElement("a");
-      a.href = zipUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(zipUrl), 2500);
-      showToast(`Downloaded ${fileName} (${entries.length} voice notes)`, "success");
+        const a = document.createElement("a");
+        a.href = zipUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(zipUrl), 2500);
+        showToast(`Downloaded ${fileName} (${entries.length} voice notes)`, "success");
+      }
     } catch (err) {
-      showToast(`Voice notes download failed: ${err.message || "Unexpected error"}`, "error");
+      showToast(`Voice notes ZIP failed: ${err.message || "Unexpected error"}`, "error");
     } finally {
-      voiceDownloadAllBtn.disabled = voiceTracks.length === 0;
-      if (labelEl) labelEl.textContent = prevLabel;
+      isBundlingVoiceZip = false;
+      const freshOpusCount = voiceTracks.filter((t) => /\.(opus|ogg|oga)$/i.test(t.name) || String(t.mime || "").includes("opus")).length;
+      const freshLabel = voiceTracks.length > 0
+        ? (freshOpusCount > 0 ? `OPUS ZIP (${voiceTracks.length})` : `Voice ZIP (${voiceTracks.length})`)
+        : "OPUS ZIP";
+      if (voiceDownloadAllBtn) voiceDownloadAllBtn.disabled = voiceTracks.length === 0;
+      if (galleryVoiceZipBtn) galleryVoiceZipBtn.disabled = voiceTracks.length === 0;
+      if (voiceDownloadAllLabel) voiceDownloadAllLabel.textContent = freshLabel;
+      if (galleryVoiceZipLabel) galleryVoiceZipLabel.textContent = freshLabel;
     }
   }
 
@@ -4574,6 +5488,9 @@
   $("statsExportCsvBtn").onclick = () => exportStatsCsv(chats.find((c) => c.id === activeId));
   $("statsExportJsonBtn").onclick = () => exportChatJson(chats.find((c) => c.id === activeId));
   $("statsExportTxtBtn").onclick = () => exportChatTxt(chats.find((c) => c.id === activeId));
+  const statsExportZipBtn = $("statsExportZipBtn");
+  if (statsExportZipBtn) statsExportZipBtn.onclick = (e) => exportAllLoadedChatsZip(e.currentTarget);
+  if (exportAllZipBtn) exportAllZipBtn.onclick = (e) => exportAllLoadedChatsZip(e.currentTarget);
   statsModal.onclick = (e) => { if (e.target === statsModal) closeStatsModal(); };
 
   $("galleryBtn").onclick = () => openGalleryModal({ fromChat: false });
@@ -4640,11 +5557,46 @@
     };
     lightboxStage.addEventListener("pointerup", endDrag);
     lightboxStage.addEventListener("pointercancel", endDrag);
+
+    // Native mobile swipe left/right between photos & videos (only when unzoomed)
+    let lbTouchStartX = 0;
+    let lbTouchStartY = 0;
+    let lbTouchActive = false;
+    lightboxStage.addEventListener("touchstart", (e) => {
+      if (lbZoom > 1 || e.touches.length !== 1) {
+        lbTouchActive = false;
+        return;
+      }
+      lbTouchStartX = e.touches[0].clientX;
+      lbTouchStartY = e.touches[0].clientY;
+      lbTouchActive = true;
+    }, { passive: true });
+    lightboxStage.addEventListener("touchend", (e) => {
+      if (!lbTouchActive || lbZoom > 1 || !e.changedTouches || !e.changedTouches.length) return;
+      lbTouchActive = false;
+      const dx = e.changedTouches[0].clientX - lbTouchStartX;
+      const dy = e.changedTouches[0].clientY - lbTouchStartY;
+      if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        const nextIdx = galleryLightboxIdx + (dx < 0 ? 1 : -1);
+        if (nextIdx >= 0 && nextIdx < galleryVisualItems.length) {
+          showGalleryLightbox(nextIdx);
+        }
+      }
+    }, { passive: true });
+    lightboxStage.addEventListener("touchcancel", () => { lbTouchActive = false; }, { passive: true });
+  }
+
+  if (galleryVoiceZipBtn) {
+    galleryVoiceZipBtn.onclick = () => {
+      const extVal = galleryExtSelect ? String(galleryExtSelect.value || "").toLowerCase() : "";
+      const opusOnly = extVal === ".opus" || extVal === "opus" || extVal === ".ogg" || extVal === "ogg";
+      downloadAllVoiceNotes({ opusOnly });
+    };
   }
 
   $("voiceNotesBtn").onclick = () => {
     setSidebarMode("voice");
-    if (window.innerWidth <= 780) sidebar.classList.add("open");
+    if (window.innerWidth <= 780) setMobileSidebarOpen(true);
   };
 
   if (starredFilterBtn) {
@@ -4656,11 +5608,798 @@
     };
   }
 
+  // =========================================================================
+  // Quick Date Jumper Popover (Click any date pill in chat)
+  // =========================================================================
+  let closeDateJumperCleanup = null;
+
+  function closeDateJumper() {
+    if (closeDateJumperCleanup) {
+      closeDateJumperCleanup();
+      closeDateJumperCleanup = null;
+    }
+  }
+
+  function openDateJumper(chat, activeDate, anchorEl) {
+    closeDateJumper();
+    closeReactionPicker();
+    closeMessageMenu();
+    if (!chat || !anchorEl) return;
+
+    const pills = Array.from(messagesEl.querySelectorAll(".date-pill"));
+    if (pills.length <= 1) return;
+
+    const countsByDate = new Map();
+    for (const m of chat.messages) {
+      if (m.system || !m.date) continue;
+      countsByDate.set(m.date, (countsByDate.get(m.date) || 0) + 1);
+    }
+
+    const pop = document.createElement("div");
+    pop.className = "date-jumper-popover";
+    pop.setAttribute("role", "menu");
+    pop.setAttribute("aria-label", "Jump to date");
+    pop.innerHTML = `<div class="date-jumper-head">Jump to Date (${pills.length})</div><div class="date-jumper-list"></div>`;
+    const list = pop.querySelector(".date-jumper-list");
+
+    for (const pill of pills) {
+      const d = pill.dataset.date || pill.textContent;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "date-jumper-item" + (d === activeDate ? " active" : "");
+      btn.setAttribute("role", "menuitem");
+      const cnt = countsByDate.get(d) || 0;
+      btn.innerHTML = `<strong>${escapeHtml(d)}</strong><span>${cnt} ${cnt === 1 ? "msg" : "msgs"}</span>`;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        closeDateJumper();
+        pill.scrollIntoView({ behavior: "smooth", block: "center" });
+        pill.classList.add("jump-highlight");
+        setTimeout(() => pill.classList.remove("jump-highlight"), 1600);
+      };
+      list.appendChild(btn);
+    }
+
+    document.body.appendChild(pop);
+    const rect = anchorEl.getBoundingClientRect();
+    const pRect = pop.getBoundingClientRect();
+    let top = rect.bottom + 6;
+    if (top + pRect.height > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - pRect.height - 6);
+    }
+    const left = Math.max(10, Math.min(window.innerWidth - pRect.width - 10, rect.left + (rect.width - pRect.width) / 2));
+    pop.style.top = `${Math.round(top)}px`;
+    pop.style.left = `${Math.round(left)}px`;
+
+    const onOutside = (e) => {
+      if (!pop.contains(e.target) && !anchorEl.contains(e.target)) closeDateJumper();
+    };
+    const onScroll = () => closeDateJumper();
+    setTimeout(() => {
+      document.addEventListener("click", onOutside);
+      messagesEl.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll);
+    }, 0);
+
+    closeDateJumperCleanup = () => {
+      pop.remove();
+      document.removeEventListener("click", onOutside);
+      messagesEl.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }
+
+  // =========================================================================
+  // Starred & Bookmarked Messages Export Modal (Summary List + PDF)
+  // =========================================================================
+  function collectStarredItems(chat) {
+    if (!chat) return [];
+    const items = [];
+    for (const m of chat.messages) {
+      if (m.system || !m.starred) continue;
+      const attName = extractAttachmentName(m.body);
+      const media = attName ? findMedia(chat, attName) : null;
+      const cleanText = attName ? stripAttachmentMeta(m.body) : m.body;
+      items.push({
+        id: m.id,
+        date: m.date,
+        time: m.time,
+        sender: m.sender,
+        text: cleanText,
+        rawBody: m.body,
+        attachmentName: attName || "",
+        attachmentSize: media && media.size ? formatBytes(media.size) : "",
+        reactions: (m.reactions || []).map((r) => ({ emoji: r.emoji, sender: r.sender }))
+      });
+    }
+    return items;
+  }
+
+  function renderStarredExportModal(chat) {
+    if (!starredExportModal || !starredExportBody) return;
+    if (!chat) {
+      closeStarredExportModal();
+      return;
+    }
+    const items = collectStarredItems(chat);
+    const uniqueSenders = new Set(items.map((x) => x.sender).filter(Boolean)).size;
+    if (starredExportSub) {
+      starredExportSub.textContent = items.length
+        ? `${chat.name} · ${formatNum(items.length)} starred ${items.length === 1 ? "message" : "messages"} from ${uniqueSenders} ${uniqueSenders === 1 ? "sender" : "senders"}`
+        : `${chat.name} · No starred messages yet`;
+    }
+
+    const disableExport = items.length === 0;
+    [starredPdfBtn, starredTxtBtn, starredMdBtn, starredCopyBtn].forEach((b) => {
+      if (b) b.disabled = disableExport;
+    });
+
+    starredExportBody.innerHTML = "";
+    if (items.length === 0) {
+      starredExportBody.innerHTML = `
+        <div class="compare-empty-state">
+          <h3>No starred messages yet</h3>
+          <p>Hover over any message bubble (or open an image in the media viewer) and click the star icon to bookmark key quotes, receipts, or links. Then come back here to export a clean summary list or PDF document.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const groups = new Map();
+    for (const item of items) {
+      const key = item.date || "Undated";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const [dateStr, groupItems] of groups.entries()) {
+      const groupEl = document.createElement("div");
+      groupEl.className = "starred-date-group";
+      const label = document.createElement("div");
+      label.className = "starred-date-label";
+      label.textContent = dateStr;
+      groupEl.appendChild(label);
+
+      for (const item of groupItems) {
+        const card = document.createElement("article");
+        card.className = "starred-export-card";
+
+        const head = document.createElement("div");
+        head.className = "starred-card-head";
+
+        const senderWrap = document.createElement("div");
+        senderWrap.className = "starred-card-sender-wrap";
+        senderWrap.innerHTML = `<strong style="color:${senderColor(item.sender)}">${escapeHtml(item.sender)}</strong><span class="starred-card-time">${escapeHtml(item.time)}</span>`;
+
+        const actions = document.createElement("div");
+        actions.className = "starred-card-actions";
+
+        const jumpBtn = document.createElement("button");
+        jumpBtn.type = "button";
+        jumpBtn.className = "btn btn-ghost btn-sm";
+        jumpBtn.textContent = "Jump";
+        jumpBtn.title = "Jump to message in chat";
+        jumpBtn.onclick = () => {
+          closeStarredExportModal();
+          jumpToMessage(chat, item.id);
+        };
+
+        const unstarBtn = document.createElement("button");
+        unstarBtn.type = "button";
+        unstarBtn.className = "btn btn-ghost btn-sm";
+        unstarBtn.textContent = "Unstar";
+        unstarBtn.title = "Remove bookmark from this message";
+        unstarBtn.onclick = () => {
+          const origMsg = chat.messages.find((m) => m.id === item.id);
+          if (origMsg) toggleMessageStar(chat, origMsg);
+        };
+
+        actions.appendChild(jumpBtn);
+        actions.appendChild(unstarBtn);
+        head.appendChild(senderWrap);
+        head.appendChild(actions);
+        card.appendChild(head);
+
+        if (item.attachmentName) {
+          const attEl = document.createElement("div");
+          attEl.className = "starred-card-att";
+          attEl.textContent = `📎 ${item.attachmentName}${item.attachmentSize ? ` (${item.attachmentSize})` : ""}`;
+          card.appendChild(attEl);
+        }
+
+        if (item.text) {
+          const textEl = document.createElement("div");
+          textEl.className = "starred-card-text";
+          textEl.textContent = item.text;
+          card.appendChild(textEl);
+        }
+
+        if (item.reactions.length > 0) {
+          const rEl = document.createElement("div");
+          rEl.className = "starred-card-reacts";
+          rEl.textContent = item.reactions.map((r) => `${r.emoji} ${r.sender}`).join("  ·  ");
+          card.appendChild(rEl);
+        }
+
+        groupEl.appendChild(card);
+      }
+      frag.appendChild(groupEl);
+    }
+    starredExportBody.appendChild(frag);
+  }
+
+  function openStarredExportModal() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) {
+      showToast("Load a chat first to export starred messages.", "error");
+      return;
+    }
+    closeDateJumper();
+    closeReactionPicker();
+    closeMessageMenu();
+    closeStatsModal();
+    closeWordCloudModal();
+    closeGalleryModal();
+    closeCompareModal();
+    renderStarredExportModal(chat);
+    starredExportModal.classList.add("open");
+    syncBodyScrollLock();
+  }
+
+  function closeStarredExportModal() {
+    if (!starredExportModal) return;
+    starredExportModal.classList.remove("open");
+    syncBodyScrollLock();
+  }
+
+  function downloadStarredSummary(format) {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    const items = collectStarredItems(chat);
+    if (!items.length) {
+      showToast("No starred messages to export.", "error");
+      return;
+    }
+    if (!window.ChatReportExporter || !window.ChatReportExporter.formatStarredSummary) {
+      showToast("Exporter is still loading. Please try again.", "error");
+      return;
+    }
+    try {
+      const text = window.ChatReportExporter.formatStarredSummary({ name: chat.name }, items, format);
+      const ext = format === "md" ? "md" : "txt";
+      const mime = format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
+      const slug = (chat.name || "whatsapp-chat").replace(/[^a-z0-9_\-]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "whatsapp-chat";
+      const fileName = `${slug}-starred-summary.${ext}`;
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(`Exported ${fileName} (${formatNum(items.length)} starred)`, "success");
+    } catch (err) {
+      showToast(`Export failed: ${err.message || "Unexpected error"}`, "error");
+    }
+  }
+
+  function exportStarredAsPdf() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    const items = collectStarredItems(chat);
+    if (!items.length) {
+      showToast("Star at least one message before exporting PDF.", "error");
+      return;
+    }
+    if (!window.ChatReportExporter || !window.ChatReportExporter.exportStarredPdf) {
+      showToast("PDF exporter is still loading. Please try again.", "error");
+      return;
+    }
+    try {
+      const res = window.ChatReportExporter.exportStarredPdf({ name: chat.name }, items);
+      showToast(`Downloaded ${res.fileName} (${res.itemCount} starred · ${res.pageCount} ${res.pageCount === 1 ? "page" : "pages"})`, "success");
+    } catch (err) {
+      showToast(`Starred PDF export failed: ${err.message || "Unexpected error"}`, "error");
+    }
+  }
+
+  async function copyStarredSummaryList() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    const items = collectStarredItems(chat);
+    if (!items.length) {
+      showToast("No starred messages to copy.", "error");
+      return;
+    }
+    if (!window.ChatReportExporter || !window.ChatReportExporter.formatStarredSummary) return;
+    const text = window.ChatReportExporter.formatStarredSummary({ name: chat.name }, items, "txt");
+    const ok = await copyTextToClipboard(text);
+    if (ok) showToast(`Copied ${formatNum(items.length)} starred messages to clipboard`, "success");
+    else showToast("Clipboard permission unavailable in this browser.", "error");
+  }
+
+  // =========================================================================
+  // Side-by-Side Chat Comparison Modal (Volume, Participants & Dual-Pane Chat)
+  // =========================================================================
+  let compareIdA = null;
+  let compareIdB = null;
+  let compareMode = "stats";
+  let compareMsgQuery = "";
+
+  function loadComparisonDemoChat() {
+    const existingB = chats.find((c) => c.isCompareDemo);
+    if (existingB) {
+      compareIdB = existingB.id;
+      renderSidebar();
+      if (compareModal && compareModal.classList.contains("open")) renderCompareModal();
+      return;
+    }
+    const sampleB = [
+      "10/12/2026, 09:15 - Messages and calls are end-to-end encrypted.",
+      "10/12/2026, 09:20 - Maya: Morning design crew! Starting our mobile readability audit today.",
+      "10/12/2026, 09:24 - Kabir: Checking contrast ratios for light mode message bubbles and timestamps.",
+      "10/12/2026, 09:28 - Neha: I ran Lighthouse on the offline build — zero network calls during backup load!",
+      "10/12/2026, 09:31 - You: Reacted 🔥 to \"zero network calls during backup load\"",
+      "11/12/2026, 10:05 - Priya: Shared updated icon set for PDF, Word, Excel, and ZIP document cards.",
+      "11/12/2026, 10:09 - Kabir: Love the crimson PDF badge and navy Word icon. Feels just like WhatsApp Web.",
+      "11/12/2026, 10:15 - Maya: Tested zooming and rotating scanned receipt photos with mouse wheel + drag.",
+      "11/12/2026, 10:22 - You: Added 0.75x to 2x speed controls right on each voice note bubble.",
+      "11/12/2026, 10:25 - Neha: Reacted 👏 to \"0.75x to 2x speed controls\"",
+      "12/12/2026, 11:40 - Kabir: Anyone tried comparing two team chats side by side yet?",
+      "12/12/2026, 11:42 - Maya: Yes! Seeing participant overlap and daily message volume side by side is huge.",
+      "12/12/2026, 11:48 - Priya: Also love exporting only starred messages into a clean PDF summary for stakeholders.",
+      "12/12/2026, 11:51 - You: Agreed — keeps review meetings focused on bookmarked decisions only.",
+      "13/12/2026, 14:10 - Neha: Stress tested a 25,000-message chat archive — search stepping is instant.",
+      "13/12/2026, 14:15 - Kabir: Reacted 👍 to \"search stepping is instant\"",
+      "13/12/2026, 14:20 - Maya: Verified keyboard shortcuts modal (?) and Escape layering across all dialogs.",
+      "14/12/2026, 16:00 - Priya: Final polish pass complete across desktop and mobile breakpoints.",
+      "14/12/2026, 16:05 - You: Shipping v2.0 locally — thanks everyone!",
+      "14/12/2026, 16:07 - Maya: Reacted ❤️ to \"Shipping v2.0 locally\"",
+      "15/12/2026, 09:10 - Kabir: Post-launch check-in: zero console errors and blazing fast ZIP export!",
+      "15/12/2026, 09:14 - Neha: Ready for the next milestone!"
+    ].join("\n");
+    const parsed = parseWhatsAppText(sampleB);
+    const id = "demo_cmp_" + Date.now();
+    const mediaMap = new Map();
+    const compareDemo = {
+      id,
+      isDemo: true,
+      isCompareDemo: true,
+      name: "Product Design Team",
+      messages: parsed.msgs,
+      senders: parsed.senders,
+      me: "You",
+      mediaMap,
+      mediaLowerMap: buildMediaLowerMap(mediaMap),
+      unreadCount: 0
+    };
+    applySavedStars(compareDemo);
+    applySavedTags(compareDemo, { defaultTags: ["work"] });
+    chats.push(compareDemo);
+    if (!activeId) activeId = id;
+    if (!compareIdA) compareIdA = chats[0].id;
+    compareIdB = id;
+    renderSidebar();
+    if (chats.length === 1) renderChat({ isNewLoad: true });
+    if (compareModal && compareModal.classList.contains("open")) {
+      renderCompareModal();
+    }
+    showToast(`Loaded "${compareDemo.name}" for side-by-side comparison`, "success");
+  }
+
+  function unmountCompareTimeline() {
+    const mount = $("compareTimelineMount");
+    if (mount && window.ChatTimelineChart && window.ChatTimelineChart.unmountCompare) {
+      window.ChatTimelineChart.unmountCompare(mount);
+    }
+  }
+
+  function mergeComparisonTimelines(statsA, statsB) {
+    const byKey = new Map();
+    const toDayKey = (d) => {
+      if (Number.isFinite(d.ts) && d.ts > 0) {
+        const dt = new Date(d.ts);
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      }
+      return d.date;
+    };
+    for (const d of statsA.timeline || []) {
+      const key = toDayKey(d);
+      const cur = byKey.get(key) || { key, date: d.date, label: d.label || d.date, ts: d.ts || 0, countA: 0, countB: 0 };
+      cur.countA += d.count;
+      byKey.set(key, cur);
+    }
+    for (const d of statsB.timeline || []) {
+      const key = toDayKey(d);
+      const cur = byKey.get(key) || { key, date: d.date, label: d.label || d.date, ts: d.ts || 0, countA: 0, countB: 0 };
+      cur.countB += d.count;
+      if (!cur.ts && d.ts) cur.ts = d.ts;
+      byKey.set(key, cur);
+    }
+    return [...byKey.values()].sort((a, b) => (a.ts - b.ts) || a.key.localeCompare(b.key));
+  }
+
+  function formatDeltaBadge(valA, valB) {
+    const a = Number(valA || 0);
+    const b = Number(valB || 0);
+    if (a === b) return { text: "Equal", cls: "" };
+    if (b === 0) return { text: "A only", cls: "pos" };
+    if (a === 0) return { text: "B only", cls: "neg" };
+    const pct = Math.round(((a - b) / b) * 100);
+    return {
+      text: pct > 0 ? `+${pct}% A` : `${pct}% A`,
+      cls: pct > 0 ? "pos" : "neg"
+    };
+  }
+
+  function syncCompareModeTabs() {
+    const isStats = compareMode === "stats";
+    if (compareTabStats) {
+      compareTabStats.classList.toggle("active", isStats);
+      compareTabStats.setAttribute("aria-selected", String(isStats));
+    }
+    if (compareTabDualChat) {
+      compareTabDualChat.classList.toggle("active", !isStats);
+      compareTabDualChat.setAttribute("aria-selected", String(!isStats));
+    }
+  }
+
+  function renderCompareDualMessagesBody(chatA, chatB) {
+    const q = compareMsgQuery.trim().toLowerCase();
+    const renderPane = (chat, paneKey) => {
+      const filtered = chat.messages.filter((m) => {
+        if (m.system) return false;
+        if (!q) return true;
+        return m.body.toLowerCase().includes(q) || (m.sender || "").toLowerCase().includes(q);
+      });
+      const limit = 400;
+      const truncated = filtered.length > limit;
+      const slice = truncated ? filtered.slice(-limit) : filtered;
+      let lastDate = "";
+      const itemsHtml = slice.length === 0
+        ? `<p class="stats-empty">${q ? `No messages matching "${escapeHtml(compareMsgQuery.trim())}"` : "No messages in this chat."}</p>`
+        : slice.map((m) => {
+            let dateSep = "";
+            if (m.date !== lastDate) {
+              lastDate = m.date;
+              dateSep = `<div class="compare-msg-date-sep">${escapeHtml(m.date)}</div>`;
+            }
+            const attName = extractAttachmentName(m.body);
+            const cleanText = attName ? stripAttachmentMeta(m.body) : m.body;
+            const isMe = Boolean(chat.me && m.sender === chat.me);
+            const senderHtml = q ? highlightPlainText(m.sender, q) : escapeHtml(m.sender);
+            const bodyHtml = cleanText ? (q ? highlightPlainText(cleanText, q) : escapeHtml(cleanText)) : "";
+            return `${dateSep}<div class="compare-msg-item${isMe ? " is-me" : ""}">
+              <div class="compare-msg-meta">
+                <strong style="color:${senderColor(m.sender)}">${senderHtml}</strong>
+                <span>${escapeHtml(m.time)}</span>
+              </div>
+              ${attName ? `<div class="starred-card-att">📎 ${escapeHtml(attName)}</div>` : ""}
+              ${bodyHtml ? `<div class="compare-msg-text">${bodyHtml}</div>` : ""}
+            </div>`;
+          }).join("");
+
+      return `
+        <div class="compare-chat-pane">
+          <div class="compare-chat-pane-head pane-${paneKey}">
+            <strong title="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
+            <span>${formatNum(filtered.length)}${truncated ? ` (latest ${limit})` : ""} ${filtered.length === 1 ? "msg" : "msgs"}</span>
+          </div>
+          <div class="compare-chat-scroll">${itemsHtml}</div>
+        </div>
+      `;
+    };
+
+    const gridEl = $("compareDualChatGrid");
+    if (gridEl) {
+      gridEl.innerHTML = renderPane(chatA, "a") + renderPane(chatB, "b");
+    }
+  }
+
+  function renderCompareModal() {
+    if (!compareModal || !compareBody) return;
+    unmountCompareTimeline();
+    syncCompareModeTabs();
+
+    if (chats.length < 2) {
+      if (compareToolbar) compareToolbar.hidden = true;
+      if (compareModalSub) {
+        compareModalSub.textContent = chats.length === 1
+          ? `1 chat loaded (${chats[0].name}) — load a second chat to compare side by side`
+          : "Load two WhatsApp .zip or .txt backups to compare side by side";
+      }
+      compareBody.innerHTML = `
+        <div class="compare-empty-state">
+          <h3>Load Two Chats to Compare Side by Side</h3>
+          <p>Contrast daily message volume, active participants, shared contacts, media breakdowns, and live dual-pane messages between any two loaded WhatsApp backups.</p>
+          <div class="compare-empty-actions">
+            <button class="btn btn-primary" id="comparePickFileBtn" type="button">+ Open Another ZIP / TXT</button>
+            <button class="btn btn-ghost" id="compareLoadDemoBBtn" type="button">Load 2nd Demo Chat</button>
+          </div>
+        </div>
+      `;
+      const pickBtn = $("comparePickFileBtn");
+      const demoBBtn = $("compareLoadDemoBBtn");
+      if (pickBtn) pickBtn.onclick = () => fileInput.click();
+      if (demoBBtn) {
+        demoBBtn.onclick = () => {
+          if (chats.length === 0) loadDemoChat();
+          loadComparisonDemoChat();
+        };
+      }
+      return;
+    }
+
+    // Ensure valid distinct default selections
+    if (!chats.some((c) => c.id === compareIdA)) {
+      compareIdA = chats.some((c) => c.id === activeId) ? activeId : chats[0].id;
+    }
+    if (!chats.some((c) => c.id === compareIdB) || compareIdB === compareIdA) {
+      const other = chats.find((c) => c.id !== compareIdA);
+      compareIdB = other ? other.id : chats[0].id;
+    }
+
+    if (compareToolbar) compareToolbar.hidden = false;
+    const optionsHtml = chats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join("");
+    if (compareSelectA) {
+      compareSelectA.innerHTML = optionsHtml;
+      compareSelectA.value = compareIdA;
+    }
+    if (compareSelectB) {
+      compareSelectB.innerHTML = optionsHtml;
+      compareSelectB.value = compareIdB;
+    }
+
+    const chatA = chats.find((c) => c.id === compareIdA) || chats[0];
+    const chatB = chats.find((c) => c.id === compareIdB) || chats[1] || chats[0];
+
+    if (compareModalSub) {
+      compareModalSub.textContent = `${chatA.name}  vs  ${chatB.name}`;
+    }
+
+    if (compareMode === "messages") {
+      compareBody.innerHTML = `
+        <div class="compare-msg-filter-bar">
+          <input id="compareMsgSearch" type="search" placeholder="Filter both chats simultaneously by keyword or sender…" value="${escapeHtml(compareMsgQuery)}" aria-label="Filter both comparison chat panes" />
+          <span class="stats-section-meta">Scroll each pane independently</span>
+        </div>
+        <div class="compare-dual-chat-grid" id="compareDualChatGrid"></div>
+      `;
+      const inp = $("compareMsgSearch");
+      if (inp) {
+        inp.oninput = () => {
+          compareMsgQuery = inp.value;
+          renderCompareDualMessagesBody(chatA, chatB);
+        };
+      }
+      renderCompareDualMessagesBody(chatA, chatB);
+      return;
+    }
+
+    const statsA = computeChatStats(chatA);
+    const statsB = computeChatStats(chatB);
+    const avgA = statsA.activeDays > 0 ? Number((statsA.totalMessages / statsA.activeDays).toFixed(1)) : 0;
+    const avgB = statsB.activeDays > 0 ? Number((statsB.totalMessages / statsB.activeDays).toFixed(1)) : 0;
+    const starredA = chatA.messages.filter((m) => !m.system && m.starred).length;
+    const starredB = chatB.messages.filter((m) => !m.system && m.starred).length;
+
+    const kpiCards = [
+      { label: "Total Messages", a: statsA.totalMessages, b: statsB.totalMessages, fmt: formatNum },
+      { label: "Avg Msgs / Day", a: avgA, b: avgB, fmt: (v) => String(v) },
+      { label: "Media & Files", a: statsA.media.total, b: statsB.media.total, fmt: formatNum },
+      { label: "Reactions", a: statsA.reactionsCount, b: statsB.reactionsCount, fmt: formatNum }
+    ];
+
+    const kpiHtml = kpiCards.map((k) => {
+      const delta = formatDeltaBadge(k.a, k.b);
+      const sum = k.a + k.b;
+      const pctA = sum > 0 ? Math.round((k.a / sum) * 100) : 50;
+      const pctB = 100 - pctA;
+      return `
+        <div class="compare-kpi-card">
+          <div class="compare-kpi-top">
+            <span class="compare-kpi-label">${escapeHtml(k.label)}</span>
+            <span class="compare-delta-badge ${delta.cls}">${escapeHtml(delta.text)}</span>
+          </div>
+          <div class="compare-kpi-values">
+            <span class="compare-val-a">${escapeHtml(k.fmt(k.a))}</span>
+            <span class="compare-vs-sep">vs</span>
+            <span class="compare-val-b">${escapeHtml(k.fmt(k.b))}</span>
+          </div>
+          <div class="compare-ratio-track" aria-hidden="true">
+            <div class="compare-ratio-fill-a" style="width:${pctA}%"></div>
+            <div class="compare-ratio-fill-b" style="width:${pctB}%"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const namesA = new Set(statsA.participants.map((p) => p.name.toLowerCase()));
+    const namesB = new Set(statsB.participants.map((p) => p.name.toLowerCase()));
+    const sharedNames = new Set([...namesA].filter((n) => namesB.has(n)));
+
+    const renderPaneCard = (chat, stats, starredCount, paneKey) => {
+      const topList = stats.participants.slice(0, 10);
+      const maxCount = Math.max(1, topList[0] ? topList[0].count : 1);
+      const span = stats.firstDate && stats.lastDate
+        ? (stats.firstDate === stats.lastDate ? stats.firstDate : `${stats.firstDate} – ${stats.lastDate}`)
+        : "No dates";
+
+      const partHtml = topList.length === 0
+        ? `<p class="stats-empty">No participant messages found.</p>`
+        : `<div class="compare-part-list">${topList.map((p, idx) => {
+            const isShared = chatA.id !== chatB.id && sharedNames.has(p.name.toLowerCase());
+            const barW = Math.max(4, Math.round((p.count / maxCount) * 100));
+            return `
+              <div class="compare-part-row">
+                <span class="compare-part-rank">#${idx + 1}</span>
+                <span class="compare-part-name-wrap">
+                  <span class="compare-part-name" style="color:${senderColor(p.name)}" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+                  ${isShared ? `<span class="compare-shared-badge" title="Appears in both chats">In both</span>` : ""}
+                </span>
+                <span class="compare-part-bar" aria-hidden="true"><span class="compare-part-fill-${paneKey}" style="width:${barW}%;display:block"></span></span>
+                <span class="compare-part-count">${formatNum(p.count)}<small>${p.pct}%</small></span>
+              </div>
+            `;
+          }).join("")}</div>`;
+
+      return `
+        <article class="compare-pane-card">
+          <div class="compare-pane-head pane-${paneKey}">
+            <div class="compare-pane-title">
+              <strong title="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
+              <span>${escapeHtml(span)} · ${stats.activeDays} active ${stats.activeDays === 1 ? "day" : "days"}${starredCount ? ` · ★ ${starredCount}` : ""}</span>
+            </div>
+            <button class="btn btn-ghost btn-sm compare-open-chat-btn" type="button" data-chat-id="${escapeHtml(chat.id)}">Open</button>
+          </div>
+          <div class="compare-pane-section">
+            <h4><span>Media Breakdown</span><span>${formatNum(stats.media.total)} total</span></h4>
+            <div class="compare-media-pills">
+              <div class="compare-media-pill"><strong>${formatNum(stats.media.images)}</strong><span>Photos</span></div>
+              <div class="compare-media-pill"><strong>${formatNum(stats.media.videos)}</strong><span>Videos</span></div>
+              <div class="compare-media-pill"><strong>${formatNum(stats.media.voiceNotes)}</strong><span>Voice</span></div>
+              <div class="compare-media-pill"><strong>${formatNum(stats.media.documents)}</strong><span>Docs</span></div>
+            </div>
+          </div>
+          <div class="compare-pane-section">
+            <h4><span>Top Participants</span><span>${stats.participants.length} total${sharedNames.size && chatA.id !== chatB.id ? ` · ${sharedNames.size} shared` : ""}</span></h4>
+            ${partHtml}
+          </div>
+        </article>
+      `;
+    };
+
+    compareBody.innerHTML = `
+      <div class="compare-contrast-grid">${kpiHtml}</div>
+      <section>
+        <div class="stats-section-head">
+          <h3>Message Volume Over Time</h3>
+          <span class="stats-section-meta">${escapeHtml(chatA.name)} vs ${escapeHtml(chatB.name)}</span>
+        </div>
+        <div id="compareTimelineMount"></div>
+      </section>
+      <div class="compare-dual-grid">
+        ${renderPaneCard(chatA, statsA, starredA, "a")}
+        ${renderPaneCard(chatB, statsB, starredB, "b")}
+      </div>
+    `;
+
+    const mergedTimeline = mergeComparisonTimelines(statsA, statsB);
+    const mountEl = $("compareTimelineMount");
+    if (mountEl && window.ChatTimelineChart && window.ChatTimelineChart.mountCompare) {
+      window.ChatTimelineChart.mountCompare(mountEl, {
+        data: mergedTimeline,
+        nameA: chatA.name,
+        nameB: chatB.name
+      });
+    }
+
+    compareBody.querySelectorAll(".compare-open-chat-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const targetId = btn.getAttribute("data-chat-id");
+        if (!targetId) return;
+        closeCompareModal();
+        if (activeId !== targetId) {
+          resetVoicePlayer();
+          activeId = targetId;
+          searchInput.value = "";
+          filterSelect.value = "all";
+          if (senderFilterSelect) senderFilterSelect.value = "";
+          renderSidebar();
+          renderChat();
+        }
+      };
+    });
+  }
+
+  function openCompareModal() {
+    closeDateJumper();
+    closeReactionPicker();
+    closeMessageMenu();
+    closeStatsModal();
+    closeWordCloudModal();
+    closeGalleryModal();
+    closeStarredExportModal();
+    if (chats.length >= 2) {
+      compareIdA = chats.some((c) => c.id === activeId) ? activeId : chats[0].id;
+      const other = chats.find((c) => c.id !== compareIdA);
+      compareIdB = other ? other.id : chats[1].id;
+    }
+    compareModal.classList.add("open");
+    syncBodyScrollLock();
+    renderCompareModal();
+  }
+
+  function closeCompareModal() {
+    if (!compareModal) return;
+    unmountCompareTimeline();
+    compareModal.classList.remove("open");
+    syncBodyScrollLock();
+  }
+
   if (jumpLatestBtn) {
     jumpLatestBtn.onclick = () => scrollToLatest(true);
   }
   messagesEl.addEventListener("scroll", updateJumpLatestVisibility, { passive: true });
   window.addEventListener("resize", updateJumpLatestVisibility, { passive: true });
+
+  const exportStarredBtn = $("exportStarredBtn");
+  if (exportStarredBtn) exportStarredBtn.onclick = openStarredExportModal;
+  if ($("starredExportClose")) $("starredExportClose").onclick = closeStarredExportModal;
+  if (starredExportModal) starredExportModal.onclick = (e) => { if (e.target === starredExportModal) closeStarredExportModal(); };
+  if (starredPdfBtn) starredPdfBtn.onclick = exportStarredAsPdf;
+  if (starredTxtBtn) starredTxtBtn.onclick = () => downloadStarredSummary("txt");
+  if (starredMdBtn) starredMdBtn.onclick = () => downloadStarredSummary("md");
+  if (starredCopyBtn) starredCopyBtn.onclick = copyStarredSummaryList;
+
+  const compareChatsBtn = $("compareChatsBtn");
+  if (compareChatsBtn) compareChatsBtn.onclick = openCompareModal;
+  if (sidebarCompareBtn) sidebarCompareBtn.onclick = openCompareModal;
+  if ($("compareClose")) $("compareClose").onclick = closeCompareModal;
+  if (compareModal) compareModal.onclick = (e) => { if (e.target === compareModal) closeCompareModal(); };
+  if (compareSelectA) {
+    compareSelectA.onchange = () => {
+      const nextA = compareSelectA.value;
+      if (nextA === compareIdB && compareIdA && compareIdA !== nextA) {
+        compareIdB = compareIdA;
+      }
+      compareIdA = nextA;
+      renderCompareModal();
+    };
+  }
+  if (compareSelectB) {
+    compareSelectB.onchange = () => {
+      const nextB = compareSelectB.value;
+      if (nextB === compareIdA && compareIdB && compareIdB !== nextB) {
+        compareIdA = compareIdB;
+      }
+      compareIdB = nextB;
+      renderCompareModal();
+    };
+  }
+  if (compareSwapBtn) {
+    compareSwapBtn.onclick = () => {
+      const tmp = compareIdA;
+      compareIdA = compareIdB;
+      compareIdB = tmp;
+      renderCompareModal();
+    };
+  }
+  if (compareTabStats) {
+    compareTabStats.onclick = () => {
+      compareMode = "stats";
+      renderCompareModal();
+    };
+  }
+  if (compareTabDualChat) {
+    compareTabDualChat.onclick = () => {
+      compareMode = "messages";
+      renderCompareModal();
+    };
+  }
 
   $("wordCloudBtn").onclick = openWordCloudModal;
   $("sidebarWordCloudBtn").onclick = openWordCloudModal;
@@ -4673,6 +6412,40 @@
   $("exportJsonBtn").onclick = () => exportChatJson(chats.find((c) => c.id === activeId));
   $("exportTxtBtn").onclick = () => exportChatTxt(chats.find((c) => c.id === activeId));
 
+  const openShortcutsModal = () => {
+    if (!shortcutsModal) return;
+    closeDateJumper();
+    closeReactionPicker();
+    closeMessageMenu();
+    shortcutsModal.classList.add("open");
+    syncBodyScrollLock();
+  };
+  const closeShortcutsModal = () => {
+    if (!shortcutsModal) return;
+    shortcutsModal.classList.remove("open");
+    syncBodyScrollLock();
+  };
+  const shortcutsBtn = $("shortcutsBtn");
+  const shortcutsClose = $("shortcutsClose");
+  if (shortcutsBtn) shortcutsBtn.onclick = openShortcutsModal;
+  if (shortcutsClose) shortcutsClose.onclick = closeShortcutsModal;
+  if (shortcutsModal) shortcutsModal.onclick = (e) => { if (e.target === shortcutsModal) closeShortcutsModal(); };
+
+  if (searchPrevBtn) searchPrevBtn.onclick = () => stepSearchMatch(-1);
+  if (searchNextBtn) searchNextBtn.onclick = () => stepSearchMatch(1);
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && searchInput.value.trim()) {
+      e.preventDefault();
+      stepSearchMatch(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape" && searchInput.value) {
+      e.preventDefault();
+      e.stopPropagation();
+      searchInput.value = "";
+      const c = chats.find((x) => x.id === activeId);
+      if (c) renderMessages(c);
+    }
+  });
+
   document.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
     const inEditable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
@@ -4680,8 +6453,32 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       if (!chatHeader.hidden) {
         e.preventDefault();
+        if (window.innerWidth <= 780) {
+          chatHeader.classList.remove("mobile-tools-open");
+          chatHeader.classList.add("mobile-search-open");
+          if (mobileSearchBtn) {
+            mobileSearchBtn.classList.add("active");
+            mobileSearchBtn.setAttribute("aria-pressed", "true");
+          }
+        }
         searchInput.focus();
         searchInput.select();
+      }
+      return;
+    }
+    if (e.key === "?" && !inEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (shortcutsModal && shortcutsModal.classList.contains("open")) {
+        closeShortcutsModal();
+      } else if (
+        !modal.classList.contains("open") &&
+        !statsModal.classList.contains("open") &&
+        !wordCloudModal.classList.contains("open") &&
+        !(compareModal && compareModal.classList.contains("open")) &&
+        !(starredExportModal && starredExportModal.classList.contains("open")) &&
+        !(galleryModal && galleryModal.classList.contains("open"))
+      ) {
+        e.preventDefault();
+        openShortcutsModal();
       }
       return;
     }
@@ -4718,12 +6515,28 @@
       }
     }
     if (e.key === "Escape") {
+      if (closeDateJumperCleanup) {
+        closeDateJumper();
+        return;
+      }
       if (openMsgMenuCleanup) {
         closeMessageMenu();
         return;
       }
       if (openPickerCleanup) {
         closeReactionPicker();
+        return;
+      }
+      if (shortcutsModal && shortcutsModal.classList.contains("open")) {
+        closeShortcutsModal();
+        return;
+      }
+      if (compareModal && compareModal.classList.contains("open")) {
+        closeCompareModal();
+        return;
+      }
+      if (starredExportModal && starredExportModal.classList.contains("open")) {
+        closeStarredExportModal();
         return;
       }
       if (modal.classList.contains("open")) {
@@ -4740,6 +6553,11 @@
       }
       if (wordCloudModal.classList.contains("open")) closeWordCloudModal();
       if (statsModal.classList.contains("open")) closeStatsModal();
+      closeTagPicker();
+      closeMobileHeaderPanels();
+      if (window.innerWidth <= 780 && sidebar && sidebar.classList.contains("open")) {
+        setMobileSidebarOpen(false);
+      }
     }
   });
 
@@ -4750,30 +6568,145 @@
   $("demoBtn").onclick = loadDemoChat;
   $("demoMainBtn").onclick = loadDemoChat;
   $("printBtn").onclick = () => window.print();
-  $("menuBtn").onclick = () => sidebar.classList.toggle("open");
+  $("menuBtn").onclick = () => setMobileSidebarOpen(!sidebar.classList.contains("open"));
+
+  if (sidebarBackdrop) {
+    sidebarBackdrop.onclick = () => setMobileSidebarOpen(false);
+  }
+  if (mobileBackBtn) {
+    mobileBackBtn.onclick = () => {
+      setSidebarMode("chats");
+      setMobileSidebarOpen(true);
+    };
+  }
+  if (mobileSearchBtn) {
+    mobileSearchBtn.onclick = () => {
+      const opening = !chatHeader.classList.contains("mobile-search-open");
+      chatHeader.classList.remove("mobile-tools-open");
+      if (mobileMoreBtn) {
+        mobileMoreBtn.classList.remove("active");
+        mobileMoreBtn.setAttribute("aria-expanded", "false");
+      }
+      chatHeader.classList.toggle("mobile-search-open", opening);
+      mobileSearchBtn.classList.toggle("active", opening);
+      mobileSearchBtn.setAttribute("aria-pressed", String(opening));
+      if (opening && searchInput) {
+        setTimeout(() => { searchInput.focus(); searchInput.select(); }, 30);
+      }
+    };
+  }
+  if (mobileGalleryBtn) {
+    mobileGalleryBtn.onclick = () => {
+      closeMobileHeaderPanels();
+      openGalleryModal();
+    };
+  }
+  if (mobileMoreBtn) {
+    mobileMoreBtn.onclick = () => {
+      const opening = !chatHeader.classList.contains("mobile-tools-open");
+      chatHeader.classList.remove("mobile-search-open");
+      if (mobileSearchBtn) {
+        mobileSearchBtn.classList.remove("active");
+        mobileSearchBtn.setAttribute("aria-pressed", "false");
+      }
+      chatHeader.classList.toggle("mobile-tools-open", opening);
+      mobileMoreBtn.classList.toggle("active", opening);
+      mobileMoreBtn.setAttribute("aria-expanded", String(opening));
+    };
+  }
+  if (chatControls) {
+    chatControls.addEventListener("click", (e) => {
+      if (window.innerWidth > 780) return;
+      const btn = e.target.closest("button");
+      if (!btn || btn.classList.contains("search-nav-btn")) return;
+      // Auto-dismiss mobile tools drawer cleanly after tapping an action button
+      if (chatHeader.classList.contains("mobile-tools-open")) {
+        setTimeout(() => closeMobileHeaderPanels(), 40);
+      }
+    });
+  }
+  if (messagesEl) {
+    messagesEl.addEventListener("pointerdown", () => {
+      if (window.innerWidth <= 780 && chatHeader && chatHeader.classList.contains("mobile-tools-open")) {
+        closeMobileHeaderPanels();
+      }
+    }, { passive: true });
+  }
+  if (sidebar) {
+    let sbStartX = 0;
+    let sbStartY = 0;
+    let sbTracking = false;
+    sidebar.addEventListener("touchstart", (e) => {
+      if (window.innerWidth > 780 || !sidebar.classList.contains("open") || e.touches.length !== 1) {
+        sbTracking = false;
+        return;
+      }
+      sbStartX = e.touches[0].clientX;
+      sbStartY = e.touches[0].clientY;
+      sbTracking = true;
+    }, { passive: true });
+    sidebar.addEventListener("touchend", (e) => {
+      if (!sbTracking || !e.changedTouches || !e.changedTouches.length) return;
+      sbTracking = false;
+      const dx = e.changedTouches[0].clientX - sbStartX;
+      const dy = e.changedTouches[0].clientY - sbStartY;
+      if (dx < -64 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        setMobileSidebarOpen(false);
+      }
+    }, { passive: true });
+    sidebar.addEventListener("touchcancel", () => { sbTracking = false; }, { passive: true });
+  }
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 780) {
+      closeMobileHeaderPanels();
+      if (sidebar && sidebar.classList.contains("open")) {
+        setMobileSidebarOpen(false);
+      }
+    }
+  });
 
   fileInput.onchange = (e) => { if (e.target.files.length) handleFiles(e.target.files); fileInput.value = ""; };
   searchInput.oninput = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };
   filterSelect.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };
+  if (senderFilterSelect) {
+    senderFilterSelect.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };
+  }
 
   let dragDepth = 0;
+  const isFileDrag = (e) => {
+    const dt = e.dataTransfer;
+    if (!dt || !dt.types) return false;
+    return Array.from(dt.types).includes("Files");
+  };
+  const clearDragOverlay = () => {
+    dragDepth = 0;
+    $("dropZone").classList.remove("drag");
+    if (dropOverlay) dropOverlay.classList.remove("visible");
+  };
+
   document.body.addEventListener("dragenter", (e) => {
+    if (!isFileDrag(e)) return;
     e.preventDefault();
     dragDepth++;
     $("dropZone").classList.add("drag");
+    if (dropOverlay) dropOverlay.classList.add("visible");
   });
   document.body.addEventListener("dragover", (e) => {
+    if (!isFileDrag(e)) return;
     e.preventDefault();
   });
   document.body.addEventListener("dragleave", (e) => {
+    if (!isFileDrag(e)) return;
     e.preventDefault();
     dragDepth = Math.max(0, dragDepth - 1);
-    if (dragDepth === 0) $("dropZone").classList.remove("drag");
+    if (dragDepth === 0) clearDragOverlay();
   });
   document.body.addEventListener("drop", (e) => {
+    if (!isFileDrag(e)) return;
     e.preventDefault();
-    dragDepth = 0;
-    $("dropZone").classList.remove("drag");
+    clearDragOverlay();
     if (e.dataTransfer && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
   });
+  window.addEventListener("dragend", clearDragOverlay);
+  window.addEventListener("blur", clearDragOverlay);
 })();

@@ -9,9 +9,17 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip
+  Tooltip,
+  Legend
 } from "recharts";
-import { exportCsvReport, exportPdfReport } from "./report-export.js";
+import {
+  exportCsvReport,
+  exportPdfReport,
+  exportAllChatsZip,
+  exportStarredPdf,
+  formatStarredSummary,
+  exportVoiceNotesZip
+} from "./report-export.js";
 
 const roots = new WeakMap();
 let preferredChartType = "area";
@@ -184,6 +192,131 @@ function ActivityTimeline({ data, onSelectDate }) {
   );
 }
 
+function CompareTooltip({ active, payload, nameA, nameB }) {
+  if (!active || !payload || !payload.length) return null;
+  const item = payload[0].payload;
+  const diff = Number(item.countA || 0) - Number(item.countB || 0);
+  return (
+    <div className="timeline-tooltip">
+      <div className="timeline-tooltip-date">{item.date}</div>
+      <div className="timeline-tooltip-row">
+        <span style={{ color: "#00a884" }}>{nameA}</span>
+        <strong>{Number(item.countA || 0).toLocaleString()}</strong>
+      </div>
+      <div className="timeline-tooltip-row">
+        <span style={{ color: "#53bdeb" }}>{nameB}</span>
+        <strong>{Number(item.countB || 0).toLocaleString()}</strong>
+      </div>
+      <div className="timeline-tooltip-row">
+        <span>Delta (A − B)</span>
+        <strong>{diff > 0 ? `+${diff}` : String(diff)}</strong>
+      </div>
+    </div>
+  );
+}
+
+function CompareTimeline({ data, nameA, nameB }) {
+  const [chartType, setChartType] = useState("bar");
+  if (!data || data.length === 0) {
+    return (
+      <p className="stats-empty">
+        No dated messages available to compare activity timelines.
+      </p>
+    );
+  }
+
+  const labelA = String(nameA || "Chat A").slice(0, 26);
+  const labelB = String(nameB || "Chat B").slice(0, 26);
+
+  return (
+    <div className="timeline-widget">
+      <div className="timeline-toolbar">
+        <span className="stats-section-meta">
+          {data.length} combined active {data.length === 1 ? "day" : "days"}
+        </span>
+        <div className="timeline-seg" role="group" aria-label="Comparison chart style">
+          <button
+            type="button"
+            className={`timeline-seg-btn${chartType === "bar" ? " active" : ""}`}
+            onClick={() => setChartType("bar")}
+            aria-pressed={chartType === "bar"}
+          >
+            Bars
+          </button>
+          <button
+            type="button"
+            className={`timeline-seg-btn${chartType === "area" ? " active" : ""}`}
+            onClick={() => setChartType("area")}
+            aria-pressed={chartType === "area"}
+          >
+            Area
+          </button>
+        </div>
+      </div>
+
+      <div className="timeline-canvas">
+        <ResponsiveContainer width="100%" height={220} minWidth={0}>
+          {chartType === "bar" ? (
+            <BarChart data={data} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <XAxis
+                dataKey="label"
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
+                axisLine={{ stroke: "var(--border)" }}
+                tickLine={false}
+                minTickGap={16}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                width={42}
+              />
+              <Tooltip content={<CompareTooltip nameA={labelA} nameB={labelB} />} cursor={{ fill: "var(--surface-hover)" }} />
+              <Legend wrapperStyle={{ fontSize: 11.5, paddingTop: 4 }} />
+              <Bar dataKey="countA" name={labelA} fill="#00a884" radius={[4, 4, 0, 0]} maxBarSize={26} />
+              <Bar dataKey="countB" name={labelB} fill="#53bdeb" radius={[4, 4, 0, 0]} maxBarSize={26} />
+            </BarChart>
+          ) : (
+            <AreaChart data={data} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
+              <defs>
+                <linearGradient id="waCompareGradA" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#00a884" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#00a884" stopOpacity={0.02} />
+                </linearGradient>
+                <linearGradient id="waCompareGradB" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#53bdeb" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#53bdeb" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <XAxis
+                dataKey="label"
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
+                axisLine={{ stroke: "var(--border)" }}
+                tickLine={false}
+                minTickGap={16}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                width={42}
+              />
+              <Tooltip content={<CompareTooltip nameA={labelA} nameB={labelB} />} />
+              <Legend wrapperStyle={{ fontSize: 11.5, paddingTop: 4 }} />
+              <Area type="monotone" dataKey="countA" name={labelA} stroke="#00a884" strokeWidth={2} fill="url(#waCompareGradA)" />
+              <Area type="monotone" dataKey="countB" name={labelB} stroke="#53bdeb" strokeWidth={2} fill="url(#waCompareGradB)" />
+            </AreaChart>
+          )}
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 window.ChatTimelineChart = {
   mount(container, props) {
     if (!container) return;
@@ -206,10 +339,37 @@ window.ChatTimelineChart = {
       root.unmount();
       roots.delete(container);
     }
+  },
+  mountCompare(container, props) {
+    if (!container) return;
+    let root = roots.get(container);
+    if (!root) {
+      root = createRoot(container);
+      roots.set(container, root);
+    }
+    root.render(
+      <CompareTimeline
+        data={props.data || []}
+        nameA={props.nameA}
+        nameB={props.nameB}
+      />
+    );
+  },
+  unmountCompare(container) {
+    if (!container) return;
+    const root = roots.get(container);
+    if (root) {
+      root.unmount();
+      roots.delete(container);
+    }
   }
 };
 
 window.ChatReportExporter = {
   exportCsvReport,
-  exportPdfReport
+  exportPdfReport,
+  exportAllChatsZip,
+  exportStarredPdf,
+  formatStarredSummary,
+  exportVoiceNotesZip
 };

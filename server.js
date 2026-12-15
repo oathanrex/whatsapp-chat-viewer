@@ -11,6 +11,7 @@ app.use((req, res, next) => {
   if (
     BLOCKED_PATHS.has(req.path) ||
     req.path.startsWith('/node_modules') ||
+    req.path.startsWith('/src') ||
     req.path.startsWith('/.')
   ) {
     return res.status(404).send('Not found');

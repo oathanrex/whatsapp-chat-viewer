@@ -1,11 +1,36 @@
 (() => {
   const chats = [];
   let activeId = null;
+  let openPickerCleanup = null;
+  let showAllParticipants = false;
+
+  const QUICK_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "👏"];
+
+  const STOP_WORDS = new Set([
+    "a", "about", "above", "after", "again", "against", "all", "also", "am", "an", "and", "any", "are", "aren", "as", "at",
+    "be", "because", "been", "before", "being", "below", "between", "both", "but", "by", "can", "cant", "could", "couldn",
+    "did", "didn", "do", "does", "doesn", "doing", "don", "dont", "down", "during", "each", "few", "for", "from", "further",
+    "get", "got", "had", "hadn", "has", "hasn", "have", "haven", "having", "he", "her", "here", "hers", "herself", "him",
+    "himself", "his", "how", "i", "if", "ill", "im", "in", "into", "is", "isn", "it", "its", "itself", "ive", "just",
+    "let", "like", "ll", "me", "more", "most", "my", "myself", "no", "nor", "not", "now", "of", "off", "ok", "okay", "on",
+    "once", "one", "only", "or", "other", "our", "ours", "out", "over", "own", "re", "really", "s", "same", "she", "should",
+    "so", "some", "still", "such", "t", "than", "that", "thats", "the", "their", "theirs", "them", "then", "there", "these",
+    "they", "this", "those", "through", "to", "too", "under", "until", "up", "us", "ve", "very", "was", "wasn", "we", "well",
+    "were", "weren", "what", "when", "where", "which", "while", "who", "whom", "why", "will", "with", "won", "wont", "would",
+    "yeah", "yep", "yes", "yet", "you", "youd", "youll", "your", "youre", "yours", "yourself", "youve",
+    // Common WhatsApp export tokens & Hinglish fillers
+    "omitted", "media", "attached", "file", "message", "deleted", "edited", "null", "http", "https", "www", "com",
+    "hai", "hain", "tha", "thi", "the", "kya", "nahi", "nhi", "bhi", "aur", "par", "mein", "main", "kar", "kiya", "ho",
+    "hoga", "raha", "rahi", "ko", "se", "ka", "ki", "ke", "toh", "ye", "yeh", "woh", "wo", "ab", "hi", "hum", "tum", "aap"
+  ]);
 
   const $ = (id) => document.getElementById(id);
   const fileInput = $("fileInput");
+  const dropZone = $("dropZone");
   const sidebar = $("sidebar");
   const chatList = $("chatList");
+  const sidebarStats = $("sidebarStats");
+  const sidebarStatsBody = $("sidebarStatsBody");
   const chatHeader = $("chatHeader");
   const messagesEl = $("messages");
   const emptyState = $("emptyState");
@@ -13,24 +38,275 @@
   const chatSubtitle = $("chatSubtitle");
   const meSelect = $("meSelect");
   const filterSelect = $("filterSelect");
+  const starredFilterBtn = $("starredFilterBtn");
+  const starredCountBadge = $("starredCountBadge");
   const searchInput = $("searchInput");
+  const autoScrollToggleBtn = $("autoScrollToggleBtn");
+  const reactionsToggleBtn = $("reactionsToggleBtn");
+  const themeBtn = $("themeBtn");
+  const themeLabel = $("themeLabel");
   const modal = $("modal");
   const modalBody = $("modalBody");
+  const statsModal = $("statsModal");
+  const statsModalTitle = $("statsModalTitle");
+  const statsModalSub = $("statsModalSub");
+  const statsModalBody = $("statsModalBody");
+  const wordCloudModal = $("wordCloudModal");
+  const wordCloudTitle = $("wordCloudTitle");
+  const wordCloudSub = $("wordCloudSub");
+  const wordCloudBody = $("wordCloudBody");
+  const wcParticipantSelect = $("wcParticipantSelect");
+  const wcMinLenSelect = $("wcMinLenSelect");
+  const wcStopWordsCheck = $("wcStopWordsCheck");
+  const toastStack = $("toastStack");
+  const jumpLatestBtn = $("jumpLatestBtn");
+  const jumpLatestLabel = $("jumpLatestLabel");
+  const jumpUnreadBadge = $("jumpUnreadBadge");
 
-  // Theme toggle (safe against full-origin localStorage quota)
-  let savedTheme = "dark";
-  try { savedTheme = localStorage.getItem("wa_viewer_theme") || "dark"; } catch {}
-  document.documentElement.setAttribute("data-theme", savedTheme);
-  $("themeBtn").textContent = savedTheme === "dark" ? "☀ Light" : "🌙 Dark";
-  $("themeBtn").onclick = () => {
-    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    $("themeBtn").textContent = next === "dark" ? "☀ Light" : "🌙 Dark";
-    try { localStorage.setItem("wa_viewer_theme", next); } catch {}
+  // Sidebar mode & Voice Note Playlist DOM refs
+  const sidebarTabChats = $("sidebarTabChats");
+  const sidebarTabVoice = $("sidebarTabVoice");
+  const sidebarChatsCount = $("sidebarChatsCount");
+  const sidebarVoiceCount = $("sidebarVoiceCount");
+  const sidebarChatsView = $("sidebarChatsView");
+  const sidebarVoiceView = $("sidebarVoiceView");
+  const voicePlaylistTitle = $("voicePlaylistTitle");
+  const voicePlaylistSub = $("voicePlaylistSub");
+  const voiceDownloadAllBtn = $("voiceDownloadAllBtn");
+  const voiceDeck = $("voiceDeck");
+  const voiceNowSender = $("voiceNowSender");
+  const voiceNowIndex = $("voiceNowIndex");
+  const voiceNowFile = $("voiceNowFile");
+  const voiceTimeCurrent = $("voiceTimeCurrent");
+  const voiceTimeTotal = $("voiceTimeTotal");
+  const voiceSeek = $("voiceSeek");
+  const voicePrevBtn = $("voicePrevBtn");
+  const voicePlayPauseBtn = $("voicePlayPauseBtn");
+  const voiceNextBtn = $("voiceNextBtn");
+  const voiceSpeedBtn = $("voiceSpeedBtn");
+  const voiceContinuousBtn = $("voiceContinuousBtn");
+  const voiceTrackList = $("voiceTrackList");
+
+  // All Media Gallery + WhatsApp Web Lightbox DOM refs
+  const galleryModal = $("galleryModal");
+  const galleryModalTitle = $("galleryModalTitle");
+  const galleryModalSub = $("galleryModalSub");
+  const galleryBackToGridBtn = $("galleryBackToGridBtn");
+  const galleryToolbar = $("galleryToolbar");
+  const galleryFilterAll = $("galleryFilterAll");
+  const galleryFilterPhotos = $("galleryFilterPhotos");
+  const galleryFilterVideos = $("galleryFilterVideos");
+  const galleryFilterDocs = $("galleryFilterDocs");
+  const galleryFilterLinks = $("galleryFilterLinks");
+  const galleryFilterVoice = $("galleryFilterVoice");
+  const galleryExtWrap = $("galleryExtWrap");
+  const galleryExtSelect = $("galleryExtSelect");
+  const gallerySenderSelect = $("gallerySenderSelect");
+  const gallerySortSelect = $("gallerySortSelect");
+  const galleryGridBody = $("galleryGridBody");
+  const galleryLightbox = $("galleryLightbox");
+  const lightboxAvatar = $("lightboxAvatar");
+  const lightboxSenderName = $("lightboxSenderName");
+  const lightboxTimestamp = $("lightboxTimestamp");
+  const lightboxZoomGroup = $("lightboxZoomGroup");
+  const lightboxZoomOutBtn = $("lightboxZoomOutBtn");
+  const lightboxZoomResetBtn = $("lightboxZoomResetBtn");
+  const lightboxZoomInBtn = $("lightboxZoomInBtn");
+  const lightboxRotateBtn = $("lightboxRotateBtn");
+  const lightboxReactBtn = $("lightboxReactBtn");
+  const lightboxStarBtn = $("lightboxStarBtn");
+  const lightboxStage = $("lightboxStage");
+  const lightboxPrevBtn = $("lightboxPrevBtn");
+  const lightboxNextBtn = $("lightboxNextBtn");
+  const lightboxMediaFrame = $("lightboxMediaFrame");
+  const lightboxFileName = $("lightboxFileName");
+  const lightboxMetaDetails = $("lightboxMetaDetails");
+  const lightboxCaption = $("lightboxCaption");
+  const lightboxJumpMsgBtn = $("lightboxJumpMsgBtn");
+  const lightboxDownloadBtn = $("lightboxDownloadBtn");
+  const lightboxFilmstrip = $("lightboxFilmstrip");
+
+  let isPinnedToBottom = true;
+
+  function safeGetStorage(key, fallback) {
+    try {
+      const val = localStorage.getItem(key);
+      return val === null ? fallback : val;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function safeSetStorage(key, val) {
+    try {
+      localStorage.setItem(key, val);
+    } catch {
+      // Ignore storage quota or sandbox restrictions
+    }
+  }
+
+  function syncBodyScrollLock() {
+    const anyOpen = modal.classList.contains("open") ||
+      statsModal.classList.contains("open") ||
+      wordCloudModal.classList.contains("open") ||
+      (galleryModal && galleryModal.classList.contains("open"));
+    document.body.style.overflow = anyOpen ? "hidden" : "";
+  }
+
+  function updateJumpLatestVisibility() {
+    if (!jumpLatestBtn) return;
+    const active = chats.find((c) => c.id === activeId);
+    if (messagesEl.hidden || !active) {
+      jumpLatestBtn.hidden = true;
+      jumpLatestBtn.classList.remove("visible", "has-unread");
+      if (jumpUnreadBadge) jumpUnreadBadge.hidden = true;
+      return;
+    }
+    const distanceFromBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
+    const hasOverflow = messagesEl.scrollHeight > messagesEl.clientHeight + 80;
+    isPinnedToBottom = distanceFromBottom <= 60;
+    if (isPinnedToBottom && active.unreadCount) {
+      active.unreadCount = 0;
+    }
+    const isVisible = hasOverflow && distanceFromBottom > 140;
+    const unread = Math.max(0, Number(active.unreadCount || 0));
+    const showUnread = isVisible && unread > 0;
+
+    jumpLatestBtn.hidden = false;
+    jumpLatestBtn.classList.toggle("visible", isVisible);
+    jumpLatestBtn.classList.toggle("has-unread", showUnread);
+
+    if (jumpLatestLabel) {
+      jumpLatestLabel.textContent = showUnread ? "New" : "Latest";
+    }
+    if (jumpUnreadBadge) {
+      jumpUnreadBadge.hidden = !showUnread;
+      if (showUnread) {
+        jumpUnreadBadge.textContent = unread > 99 ? "99+" : String(unread);
+      }
+    }
+    const ariaText = showUnread
+      ? `Jump to ${unread} unread ${unread === 1 ? "message" : "messages"}`
+      : "Jump to latest message";
+    jumpLatestBtn.setAttribute("aria-label", ariaText);
+    jumpLatestBtn.title = ariaText;
+  }
+
+  function scrollToLatest(smooth = false) {
+    if (messagesEl.hidden) return;
+    const active = chats.find((c) => c.id === activeId);
+    if (active) active.unreadCount = 0;
+    isPinnedToBottom = true;
+    if (smooth && typeof messagesEl.scrollTo === "function") {
+      messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: "smooth" });
+    } else {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    updateJumpLatestVisibility();
+  }
+
+  // Non-blocking toast notification helper
+  function showToast(message, type = "info") {
+    if (!toastStack) return;
+    const toast = document.createElement("div");
+    toast.className = `toast toast-${type}`;
+    toast.setAttribute("role", type === "error" ? "alert" : "status");
+    const span = document.createElement("span");
+    span.textContent = message;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "chat-remove-btn";
+    close.style.opacity = "0.8";
+    close.setAttribute("aria-label", "Dismiss notification");
+    close.textContent = "×";
+    const dismiss = () => toast.remove();
+    close.onclick = dismiss;
+    toast.appendChild(span);
+    toast.appendChild(close);
+    toastStack.appendChild(toast);
+    setTimeout(dismiss, type === "error" ? 5200 : 3400);
+  }
+
+  // Theme toggle (persisted, SVG tactile switch)
+  function syncThemeUI(theme) {
+    const isDark = theme !== "light";
+    const resolved = isDark ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", resolved);
+    if (themeLabel) themeLabel.textContent = isDark ? "Dark" : "Light";
+    if (themeBtn) {
+      themeBtn.setAttribute("aria-checked", String(isDark));
+      const nextLabel = isDark ? "Switch to light theme" : "Switch to dark theme";
+      themeBtn.setAttribute("aria-label", nextLabel);
+      themeBtn.title = nextLabel;
+    }
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", isDark ? "#0b141a" : "#f0f2f5");
+    }
+  }
+
+  const savedTheme = safeGetStorage("wa_viewer_theme", "dark");
+  syncThemeUI(savedTheme);
+  if (themeBtn) {
+    themeBtn.onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      syncThemeUI(next);
+      safeSetStorage("wa_viewer_theme", next);
+      const active = chats.find((c) => c.id === activeId);
+      if (active) {
+        const prevTop = messagesEl.scrollTop;
+        renderMessages(active, { preserveScroll: true, scrollTop: prevTop });
+        renderVoicePlaylist(active);
+        if (statsModal.classList.contains("open")) renderStatsModal(active, { preserveScroll: true });
+        if (wordCloudModal.classList.contains("open")) renderWordCloudModal(active);
+      }
+    };
+  }
+
+  // Auto-scroll preference toggle (persisted)
+  let autoScrollEnabled = safeGetStorage("wa_viewer_auto_scroll", "true") !== "false";
+  function syncAutoScrollToggleUI() {
+    if (!autoScrollToggleBtn) return;
+    autoScrollToggleBtn.classList.toggle("active", autoScrollEnabled);
+    autoScrollToggleBtn.setAttribute("aria-pressed", String(autoScrollEnabled));
+    autoScrollToggleBtn.textContent = autoScrollEnabled ? "Auto-scroll: On" : "Auto-scroll: Off";
+  }
+  syncAutoScrollToggleUI();
+  if (autoScrollToggleBtn) {
+    autoScrollToggleBtn.onclick = () => {
+      autoScrollEnabled = !autoScrollEnabled;
+      safeSetStorage("wa_viewer_auto_scroll", String(autoScrollEnabled));
+      syncAutoScrollToggleUI();
+      showToast(
+        autoScrollEnabled
+          ? "Auto-scroll enabled for newly loaded messages"
+          : "Auto-scroll paused — new messages will pulse the Jump button",
+        "info"
+      );
+    };
+  }
+
+  // Reaction tags visibility toggle (persisted)
+  let showReactions = safeGetStorage("wa_viewer_show_reactions", "true") !== "false";
+  function syncReactionsToggleUI() {
+    messagesEl.classList.toggle("hide-reactions", !showReactions);
+    reactionsToggleBtn.classList.toggle("active", showReactions);
+    reactionsToggleBtn.setAttribute("aria-pressed", String(showReactions));
+    reactionsToggleBtn.textContent = showReactions ? "Reactions: On" : "Reactions: Off";
+    if (!showReactions) closeReactionPicker();
+  }
+  syncReactionsToggleUI();
+  reactionsToggleBtn.onclick = () => {
+    showReactions = !showReactions;
+    safeSetStorage("wa_viewer_show_reactions", String(showReactions));
+    syncReactionsToggleUI();
   };
 
   // Pure-JS ZIP Reader (Store + Deflate via native DecompressionStream)
   async function inflateRaw(u8) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error("Your browser does not support DecompressionStream for local ZIP extraction.");
+    }
     const ds = new DecompressionStream("deflate-raw");
     const writer = ds.writable.getWriter();
     writer.write(u8);
@@ -41,11 +317,12 @@
   async function readZip(arrayBuffer) {
     const view = new DataView(arrayBuffer);
     const u8 = new Uint8Array(arrayBuffer);
+    if (u8.length < 22) throw new Error("File is too small to be a valid ZIP archive.");
     let eocd = -1;
     for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
       if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error("Invalid ZIP archive");
+    if (eocd < 0) throw new Error("Invalid or corrupted ZIP archive.");
     const cdCount = view.getUint16(eocd + 10, true);
     const cdOffset = view.getUint32(eocd + 16, true);
 
@@ -53,7 +330,7 @@
     const dec = new TextDecoder("utf-8");
     let pos = cdOffset;
     for (let i = 0; i < cdCount; i++) {
-      if (view.getUint32(pos, true) !== 0x02014b50) break;
+      if (pos + 46 > u8.length || view.getUint32(pos, true) !== 0x02014b50) break;
       const method = view.getUint16(pos + 10, true);
       const compSize = view.getUint32(pos + 20, true);
       const nameLen = view.getUint16(pos + 28, true);
@@ -64,9 +341,11 @@
       pos += 46 + nameLen + extraLen + commentLen;
       if (rawName.endsWith("/")) continue;
 
+      if (localOffset + 30 > u8.length) continue;
       const lNameLen = view.getUint16(localOffset + 26, true);
       const lExtraLen = view.getUint16(localOffset + 28, true);
       const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+      if (dataStart + compSize > u8.length) continue;
       const compSlice = u8.subarray(dataStart, dataStart + compSize);
 
       let content;
@@ -81,139 +360,424 @@
     return files;
   }
 
-  function parseWhatsAppText(text) {
-    const clean = text.replace(/^\uFEFF/, "").replace(/\u200e|\u202f/g, " ");
-    const lines = clean.split(/\r?\n/);
-    const androidRe = /^(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)\s+-\s+(.*)$/i;
-    const iosRe = /^\[(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)\]\s+(.*)$/i;
-
-    const msgs = [];
-    const senders = new Map();
-    for (const rawLine of lines) {
-      const m = rawLine.match(androidRe) || rawLine.match(iosRe);
-      if (m) {
-        const [, date, time, rest] = m;
-        const colon = rest.indexOf(": ");
-        if (colon > 0 && !/^(Messages and calls|You created group|.*added |.*left$|.*changed the )/i.test(rest)) {
-          const sender = rest.slice(0, colon).trim();
-          const body = rest.slice(colon + 2);
-          senders.set(sender, (senders.get(sender) || 0) + 1);
-          msgs.push({ date, time: time.trim(), sender, body, system: false });
-        } else {
-          msgs.push({ date, time: time.trim(), sender: null, body: rest, system: true });
-        }
-      } else if (msgs.length > 0) {
-        msgs[msgs.length - 1].body += "\n" + rawLine;
-      }
-    }
-    return { msgs, senders: [...senders.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]) };
-  }
-
   function guessMime(name) {
-    const ext = (name.split(".").pop() || "").toLowerCase();
+    const ext = (String(name || "").split(".").pop() || "").toLowerCase();
     const map = {
-      jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp",
-      mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
-      mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav",
-      pdf: "application/pdf", txt: "text/plain"
+      jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml",
+      mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", mkv: "video/x-matroska", "3gp": "video/3gpp",
+      mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", aac: "audio/aac",
+      pdf: "application/pdf",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      odt: "application/vnd.oasis.opendocument.text",
+      rtf: "application/rtf",
+      xls: "application/vnd.ms-excel",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      csv: "text/csv",
+      ppt: "application/vnd.ms-powerpoint",
+      pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      zip: "application/zip", rar: "application/vnd.rar", "7z": "application/x-7z-compressed", gz: "application/gzip",
+      txt: "text/plain", md: "text/plain", log: "text/plain", json: "application/json", xml: "application/xml"
     };
     return map[ext] || "application/octet-stream";
   }
 
+  // WhatsApp Web-style distinct document type symbols (PDF, Word, Excel, PowerPoint, Text, Archive)
+  function getDocTypeMeta(filename, mime) {
+    const raw = String(filename || "");
+    const ext = raw.includes(".") ? raw.split(".").pop().toLowerCase() : "";
+    const lowerMime = String(mime || "").toLowerCase();
+
+    if (ext === "pdf" || lowerMime === "application/pdf") {
+      return { kind: "pdf", badge: "PDF", label: "PDF", color: "#e53935", foldColor: "#b71c1c", accentTint: "rgba(229,57,53,0.14)", canPreview: true };
+    }
+    if (ext === "doc" || ext === "docx" || ext === "odt" || ext === "rtf" || lowerMime.includes("word")) {
+      return { kind: "word", badge: ext === "docx" ? "DOCX" : "DOC", label: ext === "docx" ? "DOCX" : "Word", color: "#2b579a", foldColor: "#1b3a6b", accentTint: "rgba(43,87,154,0.15)", canPreview: false };
+    }
+    if (ext === "xls" || ext === "xlsx" || ext === "ods" || ext === "csv" || lowerMime.includes("excel") || lowerMime.includes("spreadsheet")) {
+      return { kind: "excel", badge: ext === "csv" ? "CSV" : "XLS", label: ext === "csv" ? "CSV" : "Excel", color: "#1d6f42", foldColor: "#124c2c", accentTint: "rgba(29,111,66,0.15)", canPreview: ext === "csv" };
+    }
+    if (ext === "ppt" || ext === "pptx" || ext === "odp" || lowerMime.includes("powerpoint") || lowerMime.includes("presentation")) {
+      return { kind: "ppt", badge: "PPT", label: "PowerPoint", color: "#d24726", foldColor: "#9a3016", accentTint: "rgba(210,71,38,0.15)", canPreview: false };
+    }
+    if (ext === "zip" || ext === "rar" || ext === "7z" || ext === "tar" || ext === "gz") {
+      return { kind: "archive", badge: ext.toUpperCase().slice(0, 4), label: "Archive", color: "#d97706", foldColor: "#9a5204", accentTint: "rgba(217,119,6,0.15)", canPreview: false };
+    }
+    if (ext === "txt" || ext === "md" || ext === "log" || ext === "json" || ext === "xml" || lowerMime === "text/plain") {
+      return { kind: "text", badge: (ext || "TXT").toUpperCase().slice(0, 4), label: ext === "json" ? "JSON" : "TXT", color: "#546e7a", foldColor: "#37474f", accentTint: "rgba(84,110,122,0.16)", canPreview: true };
+    }
+    return {
+      kind: "file",
+      badge: (ext || "FILE").toUpperCase().slice(0, 4),
+      label: ext ? ext.toUpperCase() : "File",
+      color: "#64748b",
+      foldColor: "#475569",
+      accentTint: "rgba(100,116,139,0.16)",
+      canPreview: false
+    };
+  }
+
+  function createDocTypeSvg(meta) {
+    const fontSize = meta.badge.length >= 4 ? "7.8" : "9.2";
+    const symbolMark = meta.kind === "word"
+      ? `<text x="20" y="21.5" text-anchor="middle" fill="${meta.color}" font-family="system-ui,sans-serif" font-size="13" font-weight="800">W</text>`
+      : meta.kind === "excel"
+        ? `<text x="20" y="21.5" text-anchor="middle" fill="${meta.color}" font-family="system-ui,sans-serif" font-size="13" font-weight="800">X</text>`
+        : meta.kind === "ppt"
+          ? `<text x="20" y="21.5" text-anchor="middle" fill="${meta.color}" font-family="system-ui,sans-serif" font-size="13" font-weight="800">P</text>`
+          : `<rect x="10" y="13" width="13" height="2.2" rx="1.1" fill="${meta.color}" opacity="0.38"/><rect x="10" y="18" width="18" height="2.2" rx="1.1" fill="${meta.color}" opacity="0.28"/>`;
+
+    return `
+      <svg width="36" height="42" viewBox="0 0 40 46" fill="none" aria-hidden="true">
+        <path d="M7 2h18l11 11v27a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Z" fill="#f8fafc" stroke="rgba(15,23,42,0.14)" stroke-width="1.2"/>
+        <path d="M25 2v9a2 2 0 0 0 2 2h9L25 2Z" fill="${meta.foldColor}" opacity="0.88"/>
+        ${symbolMark}
+        <rect x="2" y="26.5" width="36" height="13.5" rx="3.2" fill="${meta.color}"/>
+        <text x="20" y="36.2" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="${fontSize}" font-weight="800" letter-spacing="0.4">${escapeHtml(meta.badge)}</text>
+      </svg>
+    `;
+  }
+
+  function renderWhatsAppDocCard(media) {
+    const meta = getDocTypeMeta(media.name, media.mime);
+    const hasFile = Boolean(media.url);
+    const card = document.createElement("div");
+    card.className = "doc-card";
+    card.dataset.docKind = meta.kind;
+
+    const iconWrap = document.createElement("div");
+    iconWrap.className = "doc-type-icon";
+    iconWrap.innerHTML = createDocTypeSvg(meta);
+
+    const info = document.createElement("div");
+    info.className = "doc-info";
+    const nameEl = document.createElement("div");
+    nameEl.className = "doc-name";
+    nameEl.textContent = media.name;
+    nameEl.title = media.name;
+    const metaLine = document.createElement("div");
+    metaLine.className = "doc-meta-line";
+    metaLine.textContent = hasFile
+      ? `${meta.label} · ${formatBytes(media.size)}`
+      : `${meta.label} · Not in ZIP`;
+    info.appendChild(nameEl);
+    info.appendChild(metaLine);
+
+    card.appendChild(iconWrap);
+    card.appendChild(info);
+
+    if (hasFile) {
+      const actions = document.createElement("div");
+      actions.className = "doc-actions";
+
+      if (meta.canPreview) {
+        const prevBtn = document.createElement("button");
+        prevBtn.type = "button";
+        prevBtn.className = "doc-btn preview-btn";
+        prevBtn.textContent = "Open";
+        prevBtn.title = `Preview ${media.name}`;
+        prevBtn.onclick = () => openModal(`<iframe src="${media.url}" title="${escapeHtml(media.name)}"></iframe>`);
+        actions.appendChild(prevBtn);
+      }
+
+      const dl = document.createElement("a");
+      dl.className = "doc-btn-circle";
+      dl.href = media.url;
+      dl.download = media.name;
+      dl.title = `Download ${media.name}`;
+      dl.setAttribute("aria-label", `Download ${media.name}`);
+      dl.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+      actions.appendChild(dl);
+      card.appendChild(actions);
+    }
+
+    return card;
+  }
+
+  function cleanInvisibleChars(str) {
+    return String(str || "").replace(/[\u200e\u200f\u202a-\u202e\uFEFF]/g, "").trim();
+  }
+
   function extractAttachmentName(body) {
-    const m1 = body.match(/<attached:\s*([^>]+)>/i);
-    if (m1) return m1[1].trim();
-    const m2 = body.match(/^([^\n]+?\.[a-z0-9]{2,5})\s+\(file attached\)/im);
-    if (m2) return m2[1].trim();
+    const cleaned = String(body || "").replace(/[\u200e\u200f\u202a-\u202e\uFEFF]/g, "");
+    const m1 = cleaned.match(/<attached:\s*([^>]+)>/i);
+    if (m1) return cleanInvisibleChars(m1[1]);
+    const m2 = cleaned.match(/^([^\n]+?\.[a-z0-9]{2,5})\s+\(file attached\)/im);
+    if (m2) return cleanInvisibleChars(m2[1]);
     return null;
   }
 
+  function findMedia(chat, attName) {
+    if (!chat || !chat.mediaMap || !attName) return null;
+    if (chat.mediaMap.has(attName)) return chat.mediaMap.get(attName);
+    const lower = cleanInvisibleChars(attName).toLowerCase();
+    if (chat.mediaLowerMap && chat.mediaLowerMap.has(lower)) {
+      return chat.mediaLowerMap.get(lower);
+    }
+    return null;
+  }
+
+  function buildMediaLowerMap(mediaMap) {
+    const lowerMap = new Map();
+    if (!mediaMap) return lowerMap;
+    for (const [k, v] of mediaMap.entries()) {
+      lowerMap.set(cleanInvisibleChars(k).toLowerCase(), v);
+    }
+    return lowerMap;
+  }
+
+  function classifyMediaCategory(mime, filename) {
+    const m = mime || guessMime(filename || "");
+    if (m.startsWith("image/")) return "images";
+    if (m.startsWith("video/")) return "videos";
+    if (m.startsWith("audio/")) return "voiceNotes";
+    if (filename && /^PTT-/i.test(filename)) return "voiceNotes";
+    return "documents";
+  }
+
+  function detectOmittedMediaCategory(body) {
+    if (/\b(image|photo|sticker|gif)\s+omitted\b/i.test(body)) return "images";
+    if (/\bvideo\s+omitted\b/i.test(body)) return "videos";
+    if (/\b(audio|voice\s*(note|message)?)\s+omitted\b/i.test(body)) return "voiceNotes";
+    if (/\bdocument\s+omitted\b/i.test(body)) return "documents";
+    return null;
+  }
+
+  function getMessageMediaCategory(msg, chat) {
+    const attName = extractAttachmentName(msg.body);
+    if (attName) {
+      const media = findMedia(chat, attName);
+      return classifyMediaCategory(media ? media.mime : guessMime(attName), attName);
+    }
+    return detectOmittedMediaCategory(msg.body);
+  }
+
+  function stripAttachmentMeta(body) {
+    return String(body || "")
+      .replace(/[\u200e\u200f\u202a-\u202e\uFEFF]/g, "")
+      .replace(/<attached:\s*[^>]+>/gi, "")
+      .replace(/^[^\n]+?\.[a-z0-9]{2,5}\s+\(file attached\)/gim, "")
+      .trim();
+  }
+
+  // WhatsApp Emoji Reaction Parser
+  const EMOJI_TOKEN = "((?:\\p{Extended_Pictographic}|[\\u2600-\\u27BF])(?:\\uFE0F|\\p{Emoji_Modifier}|\\u200D(?:\\p{Extended_Pictographic}|[\\u2600-\\u27BF]))*)";
+  const SENDER_REACT_RE = new RegExp(`^Reacted\\s+${EMOJI_TOKEN}\\s+to\\s+(?:["“](.+?)["”]|(.+))\\s*$`, "iu");
+  const SYSTEM_REACT_RE = new RegExp(`^(.+?)\\s+reacted\\s+${EMOJI_TOKEN}\\s+to\\s+(?:["“](.+?)["”]|(.+))\\s*$`, "iu");
+  const REMOVE_REACT_RE = /^(?:Removed(?:\s+your|\s+their)?\s+reaction|(.+?)\s+removed(?:\s+their|\s+a)?\s+reaction)(?:\s+from\s+(?:["“](.+?)["”]|(.+)))?\s*$/iu;
+  const INLINE_REACT_RE = new RegExp(`\\[Reaction:\\s*${EMOJI_TOKEN}\\]`, "giu");
+
+  function normalizeForMatch(str) {
+    return String(str || "")
+      .replace(/[\u200e\u200f\u202a-\u202e\u202f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  function detectReactionTargetMedia(desc) {
+    const s = normalizeForMatch(desc);
+    if (/\b(photo|image|picture|sticker|gif)\b/.test(s)) return "images";
+    if (/\bvideo\b/.test(s)) return "videos";
+    if (/\b(voice|audio)\b/.test(s)) return "voiceNotes";
+    if (/\b(document|file|pdf)\b/.test(s)) return "documents";
+    return null;
+  }
+
+  function findReactionTarget(msgs, targetQuoted, targetDesc) {
+    const nonSysIndices = [];
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (!msgs[i].system) nonSysIndices.push(i);
+    }
+    if (!nonSysIndices.length) return null;
+
+    if (targetQuoted) {
+      const cleanedQuote = normalizeForMatch(targetQuoted).replace(/(?:\.\.\.|…)+$/, "").trim();
+      if (cleanedQuote.length > 0) {
+        for (const idx of nonSysIndices) {
+          const normBody = normalizeForMatch(msgs[idx].body);
+          if (normBody === cleanedQuote || normBody.startsWith(cleanedQuote) || normBody.includes(cleanedQuote)) {
+            return msgs[idx];
+          }
+        }
+      }
+    }
+
+    if (targetDesc) {
+      const mediaKind = detectReactionTargetMedia(targetDesc);
+      if (mediaKind) {
+        for (const idx of nonSysIndices) {
+          if (getMessageMediaCategory(msgs[idx], null) === mediaKind) {
+            return msgs[idx];
+          }
+        }
+      }
+    }
+
+    return msgs[nonSysIndices[0]];
+  }
+
+  function applyParsedReaction(target, sender, emoji, isRemoval) {
+    if (!target) return false;
+    if (!Array.isArray(target.reactions)) target.reactions = [];
+    const actor = (sender || "Someone").trim();
+    if (isRemoval) {
+      target.reactions = target.reactions.filter((r) => r.sender !== actor);
+      return true;
+    }
+    const existingIdx = target.reactions.findIndex((r) => r.sender === actor && r.emoji === emoji);
+    if (existingIdx < 0) {
+      target.reactions.push({ emoji, sender: actor, source: "parsed" });
+    }
+    return true;
+  }
+
+  function parseWhatsAppText(text) {
+    const clean = String(text || "").replace(/^\uFEFF/, "").replace(/[\u200e\u200f\u202a-\u202e\u202f]/g, " ");
+    const lines = clean.split(/\r?\n/);
+    const androidRe = /^\s*(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?)\s+-\s+(.*)$/i;
+    const iosRe = /^\s*\[(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?)\]\s+(.*)$/i;
+
+    const msgs = [];
+    const senders = new Map();
+    let msgSeq = 0;
+    let lastWasConsumedReaction = false;
+
+    for (const rawLine of lines) {
+      const m = rawLine.match(androidRe) || rawLine.match(iosRe);
+      if (m) {
+        lastWasConsumedReaction = false;
+        const [, date, time, rest] = m;
+        const colon = rest.indexOf(": ");
+        const potentialSender = colon > 0 ? rest.slice(0, colon).trim() : "";
+        const isSystemPrefix = /^(Messages and calls|You created group|You changed|.* added |.* removed |.* left$|.* changed the |.* changed this group|.* joined using)/i.test(potentialSender);
+        if (colon > 0 && potentialSender.length > 0 && !isSystemPrefix) {
+          const sender = potentialSender;
+          let body = rest.slice(colon + 2);
+
+          const sr = body.match(SENDER_REACT_RE);
+          if (sr) {
+            const target = findReactionTarget(msgs, sr[2], sr[3]);
+            if (applyParsedReaction(target, sender, sr[1], false)) {
+              lastWasConsumedReaction = true;
+              continue;
+            }
+          }
+          const rm = body.match(REMOVE_REACT_RE);
+          if (rm) {
+            const target = findReactionTarget(msgs, rm[2], rm[3]);
+            if (applyParsedReaction(target, rm[1] || sender, null, true)) {
+              lastWasConsumedReaction = true;
+              continue;
+            }
+          }
+
+          const inlineReactions = [];
+          body = body.replace(INLINE_REACT_RE, (_, em) => {
+            inlineReactions.push({ emoji: em, sender, source: "parsed" });
+            return "";
+          }).trimEnd();
+
+          senders.set(sender, (senders.get(sender) || 0) + 1);
+          msgs.push({
+            id: "m_" + (++msgSeq),
+            date,
+            time: time.trim(),
+            sender,
+            body,
+            system: false,
+            reactions: inlineReactions
+          });
+        } else {
+          const sysR = rest.match(SYSTEM_REACT_RE);
+          if (sysR) {
+            const target = findReactionTarget(msgs, sysR[3], sysR[4]);
+            if (applyParsedReaction(target, sysR[1], sysR[2], false)) {
+              lastWasConsumedReaction = true;
+              continue;
+            }
+          }
+          const sysRm = rest.match(REMOVE_REACT_RE);
+          if (sysRm) {
+            const target = findReactionTarget(msgs, sysRm[2], sysRm[3]);
+            if (applyParsedReaction(target, sysRm[1] || "Someone", null, true)) {
+              lastWasConsumedReaction = true;
+              continue;
+            }
+          }
+
+          msgs.push({
+            id: "m_" + (++msgSeq),
+            date,
+            time: time.trim(),
+            sender: null,
+            body: rest,
+            system: true,
+            reactions: []
+          });
+        }
+      } else if (msgs.length > 0 && !(lastWasConsumedReaction && rawLine.trim() === "")) {
+        lastWasConsumedReaction = false;
+        msgs[msgs.length - 1].body += "\n" + rawLine;
+      }
+    }
+    return { msgs, senders: [...senders.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]) };
+  }
+
   function senderColor(name) {
-    const colors = ["#53bdeb", "#e5a04d", "#a695e7", "#7bc862", "#f07178", "#4dd0e1"];
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const colors = isLight
+      ? ["#027eb5", "#b45309", "#6d28d9", "#15803d", "#be123c", "#0f766e"]
+      : ["#53bdeb", "#e5a04d", "#a695e7", "#7bc862", "#f07178", "#4dd0e1"];
     let h = 0;
-    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    const s = String(name || "");
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return colors[h % colors.length];
   }
 
-  async function handleFiles(fileList) {
-    for (const file of fileList) {
-      const lower = file.name.toLowerCase();
-      if (lower.endsWith(".zip")) {
-        const buf = await file.arrayBuffer();
-        const zipFiles = await readZip(buf);
-        let chatEntry = null;
-        for (const [k, v] of zipFiles.entries()) {
-          if (k.toLowerCase().endsWith(".txt") && (!chatEntry || /_chat\.txt$|whatsapp chat/i.test(k))) {
-            chatEntry = { name: k, bytes: v };
-          }
-        }
-        if (!chatEntry) { alert("No exported chat .txt found inside " + file.name); continue; }
-        const text = new TextDecoder("utf-8").decode(chatEntry.bytes);
-        const parsed = parseWhatsAppText(text);
-        const mediaMap = new Map();
-        for (const [k, v] of zipFiles.entries()) {
-          if (k === chatEntry.name) continue;
-          const base = k.split("/").pop();
-          const mime = guessMime(base);
-          mediaMap.set(base, { url: URL.createObjectURL(new Blob([v], { type: mime })), size: v.length, mime, name: base });
-        }
-        const chatName = file.name.replace(/\.zip$/i, "").replace(/^WhatsApp Chat with\s+/i, "");
-        const id = "c_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        chats.push({ id, name: chatName, messages: parsed.msgs, senders: parsed.senders, me: parsed.senders[0] || "", mediaMap });
-        activeId = id;
-      } else if (lower.endsWith(".txt")) {
-        const text = await file.text();
-        const parsed = parseWhatsAppText(text);
-        const chatName = file.name.replace(/\.txt$/i, "").replace(/^WhatsApp Chat with\s+/i, "");
-        const id = "c_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        chats.push({ id, name: chatName, messages: parsed.msgs, senders: parsed.senders, me: parsed.senders[0] || "", mediaMap: new Map() });
-        activeId = id;
-      }
-    }
-    renderSidebar();
-    renderChat();
-  }
-
-  function loadDemoChat() {
-    const sample = [
-      "14/12/2026, 09:15 - Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.",
-      "14/12/2026, 09:16 - Aarav: Hey! Did you export the project backup ZIP?",
-      "14/12/2026, 09:17 - You: Yes, exported with media! You can view images, videos, voice notes, and PDFs offline right here.",
-      "14/12/2026, 09:18 - Aarav: Nice! Does anything get uploaded to a server?",
-      "14/12/2026, 09:19 - You: Zero uploads — 100% client-side in your browser. Check https://github.com/oathanrex/whatsapp-chat-viewer"
-    ].join("\n");
-    const parsed = parseWhatsAppText(sample);
-    const id = "demo_" + Date.now();
-    chats.push({ id, name: "Sample Demo Chat", messages: parsed.msgs, senders: parsed.senders, me: "You", mediaMap: new Map() });
-    activeId = id;
-    renderSidebar();
-    renderChat();
-  }
-
-  function renderSidebar() {
-    chatList.innerHTML = "";
-    for (const c of chats) {
-      const div = document.createElement("div");
-      div.className = "chat-item" + (c.id === activeId ? " active" : "");
-      div.onclick = () => { activeId = c.id; sidebar.classList.remove("open"); renderSidebar(); renderChat(); };
-      const last = c.messages[c.messages.length - 1];
-      div.innerHTML = `<div class="chat-name"></div><div class="chat-meta"><span>${c.messages.length} msgs · ${c.mediaMap.size} files</span><span>${last ? escapeHtml(last.date) : ""}</span></div>`;
-      div.querySelector(".chat-name").textContent = c.name;
-      chatList.appendChild(div);
-    }
-  }
-
   function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (ch) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
+    return String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  function highlightRawText(text, q) {
+    const raw = String(text || "");
+    if (!q) return escapeHtml(raw);
+    const escQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const parts = raw.split(new RegExp(`(${escQ})`, "gi"));
+    let out = "";
+    for (let i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      out += i % 2 === 1 ? `<mark>${escapeHtml(parts[i])}</mark>` : escapeHtml(parts[i]);
+    }
+    return out;
   }
 
   function formatBody(body, q) {
-    let html = escapeHtml(body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
-    if (q) {
-      const escQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      html = html.replace(new RegExp(`(${escQ})(?![^<]*>)`, "gi"), "<mark>$1</mark>");
+    const raw = String(body || "");
+    const urlRe = /(https?:\/\/[^\s<]+)/g;
+    let out = "";
+    let lastIdx = 0;
+    let match;
+    while ((match = urlRe.exec(raw)) !== null) {
+      if (match.index > lastIdx) {
+        out += highlightRawText(raw.slice(lastIdx, match.index), q);
+      }
+      const token = match[0];
+      const trailing = token.match(/[.,!?;:)\]]+$/);
+      const cleanUrl = trailing ? token.slice(0, -trailing[0].length) : token;
+      const suffix = trailing ? trailing[0] : "";
+      if (cleanUrl) {
+        out += `<a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer">${highlightRawText(cleanUrl, q)}</a>`;
+      }
+      if (suffix) {
+        out += highlightRawText(suffix, q);
+      }
+      lastIdx = urlRe.lastIndex;
     }
-    return html;
+    if (lastIdx < raw.length) {
+      out += highlightRawText(raw.slice(lastIdx), q);
+    }
+    return out;
   }
 
   function formatBytes(b) {
@@ -222,47 +786,1942 @@
     return (b / 1048576).toFixed(2) + " MB";
   }
 
-  function renderChat() {
+  function formatNum(n) {
+    return Number(n || 0).toLocaleString();
+  }
+
+  // Consistent chat-wide date order inference (DMY vs MDY vs YMD) for accurate timeline sorting
+  function detectDateOrder(dateStrings) {
+    let sawFirstOver12 = false;
+    let sawSecondOver12 = false;
+    for (const d of dateStrings) {
+      if (/^\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}$/.test(d)) return "YMD";
+      const m = String(d).match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/);
+      if (!m) continue;
+      const a = Number(m[1]);
+      const b = Number(m[2]);
+      if (a > 12) sawFirstOver12 = true;
+      if (b > 12) sawSecondOver12 = true;
+    }
+    if (sawSecondOver12 && !sawFirstOver12) return "MDY";
+    return "DMY";
+  }
+
+  function parseDateParts(dateStr, order) {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const iso = String(dateStr || "").match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/);
+    if (iso) {
+      const year = Number(iso[1]);
+      const month = Number(iso[2]);
+      const day = Number(iso[3]);
+      return {
+        ts: Date.UTC(year, month - 1, day),
+        label: month >= 1 && month <= 12 ? `${day} ${months[month - 1]}` : String(dateStr)
+      };
+    }
+    const m = String(dateStr || "").match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/);
+    if (m) {
+      let year = Number(m[3]);
+      if (year < 100) year += 2000;
+      const day = order === "MDY" ? Number(m[2]) : Number(m[1]);
+      const month = order === "MDY" ? Number(m[1]) : Number(m[2]);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return {
+          ts: Date.UTC(year, month - 1, day),
+          label: `${day} ${months[month - 1]}`
+        };
+      }
+    }
+    return { ts: Number.MAX_SAFE_INTEGER, label: String(dateStr || "") };
+  }
+
+  // Compute Summary Statistics for a Chat
+  function computeChatStats(chat) {
+    const media = { total: 0, images: 0, videos: 0, voiceNotes: 0, documents: 0 };
+    const matchedMediaNames = new Set();
+    const participantMap = new Map();
+    const reactionsGivenMap = new Map();
+    const dailyMap = new Map();
+    const activeDates = new Set();
+    let totalMessages = 0;
+    let systemMessages = 0;
+    let linksCount = 0;
+    let reactionsCount = 0;
+    let reactedMessagesCount = 0;
+    let firstDate = "";
+    let lastDate = "";
+
+    const ensureParticipant = (name) => {
+      if (!participantMap.has(name)) {
+        participantMap.set(name, { name, count: 0, mediaCount: 0, reactionsGiven: 0 });
+      }
+      return participantMap.get(name);
+    };
+
+    const allDates = [];
+    for (const m of chat.messages) {
+      if (m.date) allDates.push(m.date);
+    }
+    const dateOrder = detectDateOrder(allDates);
+
+    for (const m of chat.messages) {
+      if (m.date) {
+        if (!firstDate) firstDate = m.date;
+        lastDate = m.date;
+        activeDates.add(m.date);
+      }
+
+      if (m.system) {
+        systemMessages++;
+        continue;
+      }
+
+      totalMessages++;
+      const senderName = m.sender || "Unknown";
+      const p = ensureParticipant(senderName);
+      p.count++;
+
+      if (m.date) {
+        if (!dailyMap.has(m.date)) {
+          const parsedDate = parseDateParts(m.date, dateOrder);
+          dailyMap.set(m.date, {
+            date: m.date,
+            label: parsedDate.label,
+            ts: parsedDate.ts,
+            orderIdx: dailyMap.size,
+            count: 0,
+            mediaCount: 0,
+            senders: new Set()
+          });
+        }
+        const dayEntry = dailyMap.get(m.date);
+        dayEntry.count++;
+        dayEntry.senders.add(senderName);
+      }
+
+      if (/https?:\/\//i.test(m.body)) linksCount++;
+
+      const attName = extractAttachmentName(m.body);
+      const cat = getMessageMediaCategory(m, chat);
+      if (attName) matchedMediaNames.add(cleanInvisibleChars(attName).toLowerCase());
+      if (cat) {
+        media[cat]++;
+        media.total++;
+        p.mediaCount++;
+        if (m.date && dailyMap.has(m.date)) {
+          dailyMap.get(m.date).mediaCount++;
+        }
+      }
+
+      if (Array.isArray(m.reactions) && m.reactions.length > 0) {
+        reactedMessagesCount++;
+        reactionsCount += m.reactions.length;
+        for (const r of m.reactions) {
+          if (r.sender) {
+            reactionsGivenMap.set(r.sender, (reactionsGivenMap.get(r.sender) || 0) + 1);
+          }
+        }
+      }
+    }
+
+    for (const [sender, rCount] of reactionsGivenMap.entries()) {
+      if (participantMap.has(sender)) {
+        participantMap.get(sender).reactionsGiven = rCount;
+      }
+    }
+
+    // Include any unreferenced media files inside the ZIP archive
+    if (chat.mediaMap && chat.mediaMap.size > 0) {
+      for (const [name, item] of chat.mediaMap.entries()) {
+        if (matchedMediaNames.has(cleanInvisibleChars(name).toLowerCase())) continue;
+        const cat = classifyMediaCategory(item.mime, name);
+        media[cat]++;
+        media.total++;
+      }
+    }
+
+    const participants = [...participantMap.values()]
+      .sort((a, b) => b.count - a.count || b.mediaCount - a.mediaCount || a.name.localeCompare(b.name))
+      .map((p) => ({
+        ...p,
+        pct: totalMessages > 0 ? Math.round((p.count / totalMessages) * 1000) / 10 : 0
+      }));
+
+    const timeline = [...dailyMap.values()]
+      .sort((a, b) => (a.ts - b.ts) || (a.orderIdx - b.orderIdx))
+      .map((d) => ({
+        date: d.date,
+        label: d.label,
+        count: d.count,
+        mediaCount: d.mediaCount,
+        participantsCount: d.senders.size
+      }));
+
+    return {
+      totalMessages,
+      systemMessages,
+      activeDays: activeDates.size,
+      firstDate,
+      lastDate,
+      media,
+      linksCount,
+      reactionsCount,
+      reactedMessagesCount,
+      participants,
+      timeline
+    };
+  }
+
+  // Word Frequency & Word Cloud Engine
+  function computeWordFrequencies(chat, opts = {}) {
+    const participant = opts.participant || "";
+    const minLen = Number(opts.minLen) || 3;
+    const filterStopWords = opts.filterStopWords !== false;
+    const limit = Number(opts.limit) || 64;
+
+    const counts = new Map();
+    let totalTokens = 0;
+    let scannedMessages = 0;
+
+    for (const m of chat.messages) {
+      if (m.system) continue;
+      if (participant && m.sender !== participant) continue;
+      scannedMessages++;
+
+      let text = stripAttachmentMeta(m.body);
+      text = text
+        .replace(/https?:\/\/\S+/gi, " ")
+        .replace(/<media omitted>/gi, " ")
+        .replace(/\b(image|photo|video|audio|voice\s*(?:note|message)?|document|sticker|gif)\s+omitted\b/gi, " ")
+        .replace(/\bthis message was deleted\b/gi, " ")
+        .replace(/\byou deleted this message\b/gi, " ");
+
+      const tokens = text.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu) || [];
+      for (const raw of tokens) {
+        const word = raw.replace(/^['’]+|['’]+$/g, "");
+        if (word.length < minLen) continue;
+        if (/^\d+$/.test(word)) continue;
+        if (filterStopWords && STOP_WORDS.has(word)) continue;
+        totalTokens++;
+        counts.set(word, (counts.get(word) || 0) + 1);
+      }
+    }
+
+    const words = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, limit)
+      .map(([word, count]) => ({
+        word,
+        count,
+        pct: totalTokens > 0 ? Math.round((count / totalTokens) * 1000) / 10 : 0
+      }));
+
+    return { words, uniqueCount: counts.size, totalTokens, scannedMessages };
+  }
+
+  function renderWordCloudVisual(words, container, hoverBar, onWordClick) {
+    const W = 720;
+    const H = 340;
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const palette = isLight
+      ? ["#008069", "#027eb5", "#6d28d9", "#b45309", "#15803d", "#be123c", "#0f766e", "#334155"]
+      : ["#00a884", "#53bdeb", "#a695e7", "#e5a04d", "#7bc862", "#f07178", "#4dd0e1", "#e9edef"];
+
+    const maxCount = words[0].count;
+    const minCount = words[words.length - 1].count;
+    const spread = Math.max(1, maxCount - minCount);
+
+    // Deterministic spiral bounding-box placement (zero overlaps)
+    const placed = [];
+    const collides = (box) => {
+      if (box.x < 12 || box.y < 10 || box.x + box.w > W - 12 || box.y + box.h > H - 10) return true;
+      for (const p of placed) {
+        if (box.x < p.x + p.w + 6 && box.x + box.w + 6 > p.x && box.y < p.y + p.h + 4 && box.y + box.h + 4 > p.y) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const cx = W / 2;
+    const cy = H / 2;
+
+    for (let i = 0; i < words.length; i++) {
+      const item = words[i];
+      const norm = minCount === maxCount ? 1 : (item.count - minCount) / spread;
+      const rawSize = Math.round(14 + Math.pow(norm, 0.72) * 32);
+      const maxSafeSize = Math.floor((W - 48) / Math.max(1, item.word.length * 0.62));
+      const fontSize = Math.max(12, Math.min(rawSize, maxSafeSize));
+      const fontWeight = fontSize >= 28 ? 700 : fontSize >= 20 ? 600 : 500;
+      const approxW = Math.ceil(item.word.length * fontSize * 0.6) + 8;
+      const approxH = Math.ceil(fontSize * 1.14);
+
+      let placedBox = null;
+      const angleOffset = i * 2.39996; // Golden angle
+      for (let step = 0; step < 480; step++) {
+        const radius = step * 1.65;
+        const theta = angleOffset + step * 0.34;
+        const x = cx + Math.cos(theta) * radius * 1.48 - approxW / 2;
+        const y = cy + Math.sin(theta) * radius * 0.78 - approxH / 2;
+        const candidate = { x, y, w: approxW, h: approxH };
+        if (!collides(candidate)) {
+          placedBox = candidate;
+          break;
+        }
+      }
+      if (placedBox) {
+        placed.push({
+          ...placedBox,
+          item,
+          fontSize,
+          fontWeight,
+          color: palette[i % palette.length]
+        });
+      }
+    }
+
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("class", "wc-svg");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `Word cloud of top ${placed.length} words`);
+
+    for (const p of placed) {
+      const txt = document.createElementNS(ns, "text");
+      txt.setAttribute("x", String(Math.round(p.x + p.w / 2)));
+      txt.setAttribute("y", String(Math.round(p.y + p.h * 0.78)));
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("fill", p.color);
+      txt.setAttribute("font-size", String(p.fontSize));
+      txt.setAttribute("font-weight", String(p.fontWeight));
+      txt.setAttribute("class", "wc-word");
+      txt.setAttribute("tabindex", "0");
+      txt.setAttribute("role", "button");
+      txt.setAttribute("aria-label", `${p.item.word}: ${p.item.count} occurrences. Click to search chat.`);
+      txt.textContent = p.item.word;
+
+      const showMeta = () => {
+        if (hoverBar) {
+          hoverBar.innerHTML = `<span><strong>${escapeHtml(p.item.word)}</strong> · ${formatNum(p.item.count)} ${p.item.count === 1 ? "occurrence" : "occurrences"} (${p.item.pct}%)</span><span>Click to search chat</span>`;
+        }
+      };
+      const resetMeta = () => {
+        if (hoverBar) {
+          hoverBar.innerHTML = `<span>Hover any word for details</span><span>Click a word to filter messages</span>`;
+        }
+      };
+
+      txt.addEventListener("mouseenter", showMeta);
+      txt.addEventListener("focus", showMeta);
+      txt.addEventListener("mouseleave", resetMeta);
+      txt.addEventListener("blur", resetMeta);
+      txt.addEventListener("click", () => onWordClick(p.item.word));
+      txt.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onWordClick(p.item.word);
+        }
+      });
+
+      svg.appendChild(txt);
+    }
+
+    container.innerHTML = "";
+    container.appendChild(svg);
+  }
+
+  function renderWordCloudModal(chat) {
+    if (!chat) return;
+    const participant = wcParticipantSelect.value;
+    const minLen = Number(wcMinLenSelect.value) || 3;
+    const filterStopWords = wcStopWordsCheck.checked;
+
+    const result = computeWordFrequencies(chat, { participant, minLen, filterStopWords, limit: 64 });
+    wordCloudTitle.textContent = `Word Cloud — ${chat.name}`;
+    wordCloudSub.textContent = `${formatNum(result.uniqueCount)} unique words · ${formatNum(result.totalTokens)} matched tokens across ${formatNum(result.scannedMessages)} ${result.scannedMessages === 1 ? "message" : "messages"}`;
+
+    if (result.words.length === 0) {
+      wordCloudBody.innerHTML = `
+        <div class="filter-empty-state">
+          <p>No qualifying words found with the current settings.</p>
+          <span>Try lowering the minimum word length, switching to all participants, or turning off stop-word filtering.</span>
+        </div>
+      `;
+      return;
+    }
+
+    const topTerms = result.words.slice(0, 12);
+    const maxCount = topTerms[0].count;
+
+    wordCloudBody.innerHTML = `
+      <div class="wc-stage-wrap">
+        <div id="wcSvgHost"></div>
+        <div class="wc-hover-bar" id="wcHoverBar">
+          <span>Hover any word for details</span>
+          <span>Click a word to filter messages</span>
+        </div>
+      </div>
+
+      <section>
+        <div class="stats-section-head">
+          <h3>Top Frequent Words</h3>
+          <span class="stats-section-meta">Click any term to search in chat</span>
+        </div>
+        <div class="wc-terms-grid">
+          ${topTerms.map((t, idx) => {
+            const barW = Math.max(6, Math.round((t.count / maxCount) * 100));
+            return `
+              <button class="wc-term-row" type="button" data-word="${escapeHtml(t.word)}" title="Search chat for ${escapeHtml(t.word)}">
+                <span class="participant-rank">#${idx + 1}</span>
+                <span class="wc-term-word">${escapeHtml(t.word)}</span>
+                <span class="breakdown-track" aria-hidden="true">
+                  <span class="breakdown-fill" style="width:${barW}%;display:block"></span>
+                </span>
+                <span class="breakdown-val">${formatNum(t.count)}<span>${t.pct}%</span></span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </section>
+    `;
+
+    const applyWordSearch = (word) => {
+      closeWordCloudModal();
+      searchInput.value = word;
+      filterSelect.value = "all";
+      renderMessages(chat);
+      showToast(`Filtered chat by "${word}"`, "info");
+    };
+
+    renderWordCloudVisual(result.words, $("wcSvgHost"), $("wcHoverBar"), applyWordSearch);
+
+    wordCloudBody.querySelectorAll(".wc-term-row").forEach((btn) => {
+      btn.onclick = () => applyWordSearch(btn.getAttribute("data-word") || "");
+    });
+  }
+
+  function openWordCloudModal() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    closeReactionPicker();
+    closeMessageMenu();
+    closeStatsModal();
+    closeGalleryModal();
+    const prevVal = wcParticipantSelect.value;
+    wcParticipantSelect.innerHTML = `<option value="">All Participants</option>` +
+      chat.senders.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    if (chat.senders.includes(prevVal)) wcParticipantSelect.value = prevVal;
+    wordCloudModal.classList.add("open");
+    syncBodyScrollLock();
+    renderWordCloudModal(chat);
+    $("wordCloudClose").focus();
+  }
+
+  function closeWordCloudModal() {
+    wordCloudModal.classList.remove("open");
+    syncBodyScrollLock();
+  }
+
+  // Structured JSON Export
+  function exportChatJson(chat) {
+    if (!chat) {
+      showToast("Load a chat first to export JSON.", "error");
+      return;
+    }
+    try {
+      const stats = computeChatStats(chat);
+      const topWords = computeWordFrequencies(chat, { minLen: 3, filterStopWords: true, limit: 30 }).words;
+
+      const structuredMessages = chat.messages.map((m, idx) => {
+        const attName = extractAttachmentName(m.body);
+        const media = attName ? findMedia(chat, attName) : null;
+        const mediaCategory = getMessageMediaCategory(m, chat);
+        const cleanText = attName ? stripAttachmentMeta(m.body) : m.body;
+        const links = (m.body.match(/https?:\/\/[^\s<]+/gi) || []);
+
+        return {
+          id: m.id,
+          index: idx + 1,
+          date: m.date,
+          time: m.time,
+          sender: m.sender,
+          isMe: Boolean(!m.system && chat.me && m.sender === chat.me),
+          type: m.system ? "system" : (mediaCategory || "text"),
+          text: cleanText,
+          rawBody: m.body,
+          attachment: attName
+            ? {
+                filename: attName,
+                category: mediaCategory || "documents",
+                mimeType: media ? media.mime : guessMime(attName),
+                sizeBytes: media ? media.size : null,
+                includedInArchive: Boolean(media)
+              }
+            : null,
+          links,
+          starred: Boolean(m.starred),
+          reactions: (m.reactions || []).map((r) => ({
+            emoji: r.emoji,
+            sender: r.sender,
+            source: r.source || "parsed"
+          }))
+        };
+      });
+
+      const payload = {
+        schemaVersion: "1.0",
+        exportedAt: new Date().toISOString(),
+        chat: {
+          name: chat.name,
+          me: chat.me || null,
+          participants: chat.senders,
+          dateRange: {
+            start: stats.firstDate || null,
+            end: stats.lastDate || null,
+            activeDays: stats.activeDays
+          }
+        },
+        summary: {
+          totalMessages: stats.totalMessages,
+          systemMessages: stats.systemMessages,
+          starredCount: chat.messages.filter((m) => !m.system && m.starred).length,
+          totalMedia: stats.media.total,
+          mediaBreakdown: {
+            images: stats.media.images,
+            videos: stats.media.videos,
+            voiceNotes: stats.media.voiceNotes,
+            documents: stats.media.documents
+          },
+          linksCount: stats.linksCount,
+          reactionsCount: stats.reactionsCount,
+          reactedMessagesCount: stats.reactedMessagesCount,
+          topParticipants: stats.participants,
+          activityByDate: stats.timeline,
+          topWords
+        },
+        messages: structuredMessages
+      };
+
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const safeName = (chat.name || "whatsapp-chat")
+        .replace(/[^a-z0-9_\-]+/gi, "-")
+        .replace(/^-+|-+$/g, "")
+        .toLowerCase() || "whatsapp-chat";
+      const fileName = `${safeName}-backup.json`;
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+      showToast(`Exported ${fileName} (${formatNum(stats.totalMessages)} messages)`, "success");
+    } catch (err) {
+      showToast(`JSON export failed: ${err.message || "Unexpected error"}`, "error");
+    }
+  }
+
+  // Standardized WhatsApp .txt Export (round-trip compatible with Android/iOS parser)
+  function formatChatAsWhatsAppTxt(chat) {
+    const lines = [];
+    for (const m of chat.messages || []) {
+      const dateStr = (m.date || "").trim() || "01/01/2026";
+      const timeStr = (m.time || "").trim() || "00:00";
+      const bodyStr = String(m.body || "").replace(/\r\n?/g, "\n");
+      if (m.system) {
+        lines.push(`${dateStr}, ${timeStr} - ${bodyStr}`);
+        continue;
+      }
+      const senderStr = (m.sender || "Unknown").replace(/[\r\n:]+/g, " ").trim() || "Unknown";
+      lines.push(`${dateStr}, ${timeStr} - ${senderStr}: ${bodyStr}`);
+
+      // Emit attached emoji reactions in standard WhatsApp reaction syntax so re-import preserves them
+      for (const r of m.reactions || []) {
+        const reactSender = (r.sender || "You").replace(/[\r\n:]+/g, " ").trim() || "You";
+        const firstLine = bodyStr.split("\n")[0].replace(/[“”"]/g, "").trim();
+        const snippet = firstLine.length > 60 ? firstLine.slice(0, 60).trim() : (firstLine || "message");
+        lines.push(`${dateStr}, ${timeStr} - ${reactSender}: Reacted ${r.emoji} to "${snippet}"`);
+      }
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  function exportChatTxt(chat) {
+    if (!chat) {
+      showToast("Load a chat first to export WhatsApp .txt.", "error");
+      return;
+    }
+    try {
+      const txtContent = formatChatAsWhatsAppTxt(chat);
+      const blob = new Blob([txtContent], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const safeName = (chat.name || "whatsapp-chat")
+        .replace(/[^a-z0-9_\-]+/gi, "-")
+        .replace(/^-+|-+$/g, "")
+        .toLowerCase() || "whatsapp-chat";
+      const fileName = `WhatsApp Chat with ${safeName}.txt`;
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+      const count = chat.messages.filter((m) => !m.system).length;
+      showToast(`Exported ${fileName} (${formatNum(count)} messages)`, "success");
+    } catch (err) {
+      showToast(`TXT export failed: ${err.message || "Unexpected error"}`, "error");
+    }
+  }
+
+  function exportStatsCsv(chat) {
+    if (!chat) {
+      showToast("Load a chat first to export a CSV report.", "error");
+      return;
+    }
+    if (!window.ChatReportExporter || !window.ChatReportExporter.exportCsvReport) {
+      showToast("Report exporter is still loading. Please try again.", "error");
+      return;
+    }
+    try {
+      const stats = computeChatStats(chat);
+      const topWords = computeWordFrequencies(chat, { minLen: 3, filterStopWords: true, limit: 30 }).words;
+      const fileName = window.ChatReportExporter.exportCsvReport(stats, chat, topWords);
+      showToast(`Downloaded ${fileName}`, "success");
+    } catch (err) {
+      showToast(`CSV export failed: ${err.message || "Unexpected error"}`, "error");
+    }
+  }
+
+  async function exportStatsPdf(chat, triggerBtn) {
+    if (!chat) {
+      showToast("Load a chat first to export a PDF report.", "error");
+      return;
+    }
+    if (!window.ChatReportExporter || !window.ChatReportExporter.exportPdfReport) {
+      showToast("PDF report exporter is still loading. Please try again.", "error");
+      return;
+    }
+    const prevLabel = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "Generating…";
+    }
+    try {
+      const stats = computeChatStats(chat);
+      const topWords = computeWordFrequencies(chat, { minLen: 3, filterStopWords: true, limit: 20 }).words;
+      const chartHost = $("statsTimelineMount");
+      const fileName = await window.ChatReportExporter.exportPdfReport(stats, chat, topWords, chartHost);
+      showToast(`Downloaded ${fileName} with activity chart`, "success");
+    } catch (err) {
+      showToast(`PDF export failed: ${err.message || "Unexpected error"}`, "error");
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevLabel || "Export PDF";
+      }
+    }
+  }
+
+  function renderSidebarStats(chat) {
+    if (!chat) {
+      sidebarStats.hidden = true;
+      return;
+    }
+    const stats = computeChatStats(chat);
+    sidebarStats.hidden = false;
+    sidebarStatsBody.innerHTML = `
+      <div class="sidebar-stat-cell">
+        <span class="sidebar-stat-val">${formatNum(stats.totalMessages)}</span>
+        <span class="sidebar-stat-lbl">Messages</span>
+      </div>
+      <div class="sidebar-stat-cell">
+        <span class="sidebar-stat-val">${formatNum(stats.media.total)}</span>
+        <span class="sidebar-stat-lbl">Media</span>
+      </div>
+      <div class="sidebar-stat-cell">
+        <span class="sidebar-stat-val">${formatNum(stats.participants.length)}</span>
+        <span class="sidebar-stat-lbl">Participants</span>
+      </div>
+    `;
+    let mediaLine = sidebarStats.querySelector(".sidebar-stats-media");
+    if (!mediaLine) {
+      mediaLine = document.createElement("div");
+      mediaLine.className = "sidebar-stats-media";
+      sidebarStats.appendChild(mediaLine);
+    }
+    mediaLine.textContent = `${stats.media.images} images · ${stats.media.videos} videos · ${stats.media.voiceNotes} voice notes`;
+  }
+
+  function unmountStatsTimeline() {
+    const prevMount = $("statsTimelineMount");
+    if (prevMount && window.ChatTimelineChart) {
+      window.ChatTimelineChart.unmount(prevMount);
+    }
+  }
+
+  function jumpToDate(chat, dateStr) {
+    closeStatsModal();
+    if (!dateStr) return;
+    let pill = [...messagesEl.querySelectorAll(".date-pill")].find((el) => el.dataset.date === dateStr);
+    if (!pill && (searchInput.value.trim() || filterSelect.value !== "all")) {
+      searchInput.value = "";
+      filterSelect.value = "all";
+      renderMessages(chat);
+      pill = [...messagesEl.querySelectorAll(".date-pill")].find((el) => el.dataset.date === dateStr);
+    }
+    if (pill) {
+      pill.scrollIntoView({ behavior: "smooth", block: "center" });
+      pill.classList.add("jump-highlight");
+      setTimeout(() => pill.classList.remove("jump-highlight"), 1800);
+    }
+  }
+
+  function renderStatsModal(chat, opts = {}) {
+    if (!chat) return;
+    const prevScrollTop = opts.preserveScroll ? statsModalBody.scrollTop : 0;
+    unmountStatsTimeline();
+    const stats = computeChatStats(chat);
+    statsModalTitle.textContent = chat.name;
+    const dateRangeStr = stats.firstDate && stats.lastDate
+      ? (stats.firstDate === stats.lastDate ? stats.firstDate : `${stats.firstDate} – ${stats.lastDate}`)
+      : "No date range";
+    statsModalSub.textContent = `${dateRangeStr} · ${stats.activeDays} active ${stats.activeDays === 1 ? "day" : "days"}${stats.linksCount ? ` · ${formatNum(stats.linksCount)} links` : ""}`;
+
+    const mediaRows = [
+      { label: "Images", count: stats.media.images },
+      { label: "Videos", count: stats.media.videos },
+      { label: "Voice Notes", count: stats.media.voiceNotes },
+      { label: "Documents & Other", count: stats.media.documents }
+    ];
+    const maxMedia = Math.max(1, ...mediaRows.map((r) => r.count));
+
+    const mediaHtml = stats.media.total === 0
+      ? `<p class="stats-empty">No images, videos, voice notes, or documents found in this chat.</p>`
+      : `<div class="breakdown-list">${mediaRows.map((row) => {
+          const share = stats.media.total > 0 ? Math.round((row.count / stats.media.total) * 100) : 0;
+          const barWidth = row.count > 0 ? Math.max(4, Math.round((row.count / maxMedia) * 100)) : 0;
+          return `
+            <div class="breakdown-row">
+              <span class="breakdown-label">${escapeHtml(row.label)}</span>
+              <div class="breakdown-track" aria-hidden="true">
+                <div class="breakdown-fill" style="width:${barWidth}%"></div>
+              </div>
+              <span class="breakdown-val">${formatNum(row.count)}<span>${share}%</span></span>
+            </div>
+          `;
+        }).join("")}</div>`;
+
+    const visibleLimit = showAllParticipants ? stats.participants.length : 8;
+    const visibleParticipants = stats.participants.slice(0, visibleLimit);
+    const maxMsgs = Math.max(1, stats.participants[0] ? stats.participants[0].count : 1);
+
+    const participantsHtml = stats.participants.length === 0
+      ? `<p class="stats-empty">No participant messages found in this chat.</p>`
+      : `<div class="participant-list">${visibleParticipants.map((p, idx) => {
+          const barWidth = Math.max(4, Math.round((p.count / maxMsgs) * 100));
+          const subParts = [];
+          if (p.mediaCount > 0) subParts.push(`${formatNum(p.mediaCount)} media`);
+          if (p.reactionsGiven > 0) subParts.push(`${formatNum(p.reactionsGiven)} reactions`);
+          const subText = subParts.length ? subParts.join(" · ") : "Text messages";
+          return `
+            <button class="participant-row" type="button" data-sender="${escapeHtml(p.name)}" title="Filter chat by ${escapeHtml(p.name)}">
+              <span class="participant-rank">#${idx + 1}</span>
+              <span class="participant-info">
+                <span class="participant-name" style="color:${senderColor(p.name)}">${escapeHtml(p.name)}</span>
+                <span class="participant-sub">${escapeHtml(subText)}</span>
+              </span>
+              <span class="breakdown-track" aria-hidden="true">
+                <span class="breakdown-fill" style="width:${barWidth}%;display:block"></span>
+              </span>
+              <span class="participant-count">${formatNum(p.count)}<span>${p.pct}%</span></span>
+            </button>
+          `;
+        }).join("")}</div>${stats.participants.length > 8
+          ? `<button class="btn btn-ghost btn-sm stats-expand-btn" id="toggleAllParticipantsBtn" type="button">${showAllParticipants ? "Show top 8" : `Show all ${stats.participants.length} participants`}</button>`
+          : ""}`;
+
+    statsModalBody.innerHTML = `
+      <div class="stats-kpi-strip">
+        <div class="stats-kpi">
+          <span class="stats-kpi-num">${formatNum(stats.totalMessages)}</span>
+          <span class="stats-kpi-label">Total Messages</span>
+          <span class="stats-kpi-meta">${stats.systemMessages ? `${formatNum(stats.systemMessages)} system` : "User messages"}</span>
+        </div>
+        <div class="stats-kpi">
+          <span class="stats-kpi-num">${formatNum(stats.media.total)}</span>
+          <span class="stats-kpi-label">Media &amp; Files</span>
+          <span class="stats-kpi-meta">${formatNum(stats.media.images)} img · ${formatNum(stats.media.videos)} vid · ${formatNum(stats.media.voiceNotes)} audio</span>
+        </div>
+        <div class="stats-kpi">
+          <span class="stats-kpi-num">${formatNum(stats.participants.length)}</span>
+          <span class="stats-kpi-label">Participants</span>
+          <span class="stats-kpi-meta">${stats.participants[0] ? `Top: ${escapeHtml(stats.participants[0].name)}` : "None"}</span>
+        </div>
+        <div class="stats-kpi">
+          <span class="stats-kpi-num">${formatNum(stats.reactionsCount)}</span>
+          <span class="stats-kpi-label">Reactions</span>
+          <span class="stats-kpi-meta">On ${formatNum(stats.reactedMessagesCount)} ${stats.reactedMessagesCount === 1 ? "msg" : "msgs"}</span>
+        </div>
+      </div>
+
+      <section>
+        <div class="stats-section-head">
+          <h3>Activity Timeline</h3>
+          <span class="stats-section-meta">Messages by date</span>
+        </div>
+        <div id="statsTimelineMount"></div>
+      </section>
+
+      <section>
+        <div class="stats-section-head">
+          <h3>Media Breakdown</h3>
+          <span class="stats-section-meta">${formatNum(stats.media.total)} total items</span>
+        </div>
+        ${mediaHtml}
+      </section>
+
+      <section>
+        <div class="stats-section-head">
+          <h3>Top Active Participants</h3>
+          <span class="stats-section-meta">Click a participant to filter chat</span>
+        </div>
+        ${participantsHtml}
+      </section>
+    `;
+
+    const timelineMount = $("statsTimelineMount");
+    if (timelineMount && window.ChatTimelineChart) {
+      window.ChatTimelineChart.mount(timelineMount, {
+        data: stats.timeline,
+        onSelectDate: (dateStr) => jumpToDate(chat, dateStr)
+      });
+    }
+
+    statsModalBody.querySelectorAll(".participant-row").forEach((btn) => {
+      btn.onclick = () => {
+        const sender = btn.getAttribute("data-sender") || "";
+        searchInput.value = sender;
+        filterSelect.value = "all";
+        closeStatsModal();
+        renderMessages(chat);
+      };
+    });
+
+    const expandBtn = $("toggleAllParticipantsBtn");
+    if (expandBtn) {
+      expandBtn.onclick = () => {
+        showAllParticipants = !showAllParticipants;
+        renderStatsModal(chat);
+      };
+    }
+    if (opts.preserveScroll) {
+      statsModalBody.scrollTop = prevScrollTop;
+    }
+  }
+
+  function openStatsModal() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    showAllParticipants = false;
+    closeReactionPicker();
+    closeMessageMenu();
+    closeWordCloudModal();
+    closeGalleryModal();
+    statsModal.classList.add("open");
+    syncBodyScrollLock();
+    renderStatsModal(chat);
+    $("statsModalClose").focus();
+  }
+
+  function closeStatsModal() {
+    unmountStatsTimeline();
+    statsModal.classList.remove("open");
+    syncBodyScrollLock();
+  }
+
+  // Interactive Emoji Reactions Helpers
+  function closeReactionPicker() {
+    if (openPickerCleanup) {
+      openPickerCleanup();
+      openPickerCleanup = null;
+    }
+  }
+
+  function groupReactions(reactions) {
+    const groups = new Map();
+    for (const r of reactions || []) {
+      if (!groups.has(r.emoji)) groups.set(r.emoji, []);
+      groups.get(r.emoji).push(r.sender);
+    }
+    return [...groups.entries()].map(([emoji, users]) => ({ emoji, users, count: users.length }));
+  }
+
+  function toggleReaction(chat, msg, emoji, rowEl) {
+    const actor = chat.me || "You";
+    if (!Array.isArray(msg.reactions)) msg.reactions = [];
+    const idx = msg.reactions.findIndex((r) => r.emoji === emoji && r.sender === actor);
+    if (idx >= 0) {
+      msg.reactions.splice(idx, 1);
+    } else {
+      msg.reactions.push({ emoji, sender: actor, source: "user" });
+    }
+
+    if (rowEl) {
+      renderRowReactions(chat, msg, rowEl);
+    }
+    if (galleryModal && galleryModal.classList.contains("open") && galleryLightboxIdx >= 0) {
+      const cur = galleryVisualItems[galleryLightboxIdx];
+      if (cur && cur.msgId === msg.id) syncLightboxReactBtn(chat, msg);
+    }
+    renderSidebarStats(chat);
+    if (statsModal.classList.contains("open")) {
+      renderStatsModal(chat, { preserveScroll: true });
+    }
+    if (filterSelect.value === "reactions" && msg.reactions.length === 0) {
+      const prevTop = messagesEl.scrollTop;
+      renderMessages(chat, { preserveScroll: true, scrollTop: prevTop });
+    }
+  }
+
+  function renderRowReactions(chat, msg, rowEl) {
+    let bar = rowEl.querySelector(".reactions-bar");
+    const groups = groupReactions(msg.reactions);
+    if (!groups.length) {
+      if (bar) bar.remove();
+      rowEl.classList.remove("has-reactions");
+      return;
+    }
+
+    rowEl.classList.add("has-reactions");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "reactions-bar";
+      rowEl.appendChild(bar);
+    }
+    bar.innerHTML = "";
+    const actor = chat.me || "You";
+
+    for (const g of groups) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isMine = g.users.includes(actor);
+      btn.className = "reaction-chip" + (isMine ? " reacted" : "");
+      btn.title = `${g.users.join(", ")} — click to ${isMine ? "remove" : "add"} ${g.emoji}`;
+      btn.setAttribute("aria-pressed", String(isMine));
+      btn.innerHTML = `<span>${g.emoji}</span>${g.count > 1 ? `<span class="reaction-chip-count">${g.count}</span>` : ""}`;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        toggleReaction(chat, msg, g.emoji, rowEl);
+      };
+      bar.appendChild(btn);
+    }
+  }
+
+  function openReactionPicker(chat, msg, rowEl, triggerBtn) {
+    const alreadyOpenForSame = triggerBtn.classList.contains("open");
+    closeMessageMenu();
+    closeReactionPicker();
+    if (alreadyOpenForSame) return;
+
+    const picker = document.createElement("div");
+    picker.className = "reaction-picker";
+    picker.setAttribute("role", "menu");
+    picker.setAttribute("aria-label", "Toggle emoji reaction");
+
+    const actor = chat.me || "You";
+    for (const emoji of QUICK_EMOJIS) {
+      const opt = document.createElement("button");
+      opt.type = "button";
+      const isSelected = (msg.reactions || []).some((r) => r.emoji === emoji && r.sender === actor);
+      opt.className = "react-option" + (isSelected ? " selected" : "");
+      opt.textContent = emoji;
+      opt.title = `${isSelected ? "Remove" : "React with"} ${emoji}`;
+      opt.onclick = (e) => {
+        e.stopPropagation();
+        toggleReaction(chat, msg, emoji, rowEl);
+        closeReactionPicker();
+      };
+      picker.appendChild(opt);
+    }
+
+    document.body.appendChild(picker);
+    triggerBtn.classList.add("open");
+
+    const rect = triggerBtn.getBoundingClientRect();
+    const pRect = picker.getBoundingClientRect();
+    let top = rect.top - pRect.height - 8;
+    if (top < 64) top = rect.bottom + 8;
+    let left = rect.left + rect.width / 2 - pRect.width / 2;
+    left = Math.max(10, Math.min(window.innerWidth - pRect.width - 10, left));
+    picker.style.top = `${Math.round(top)}px`;
+    picker.style.left = `${Math.round(left)}px`;
+
+    const onOutside = (e) => {
+      if (!picker.contains(e.target) && e.target !== triggerBtn) closeReactionPicker();
+    };
+    const onScroll = () => closeReactionPicker();
+    setTimeout(() => {
+      document.addEventListener("click", onOutside);
+      messagesEl.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll);
+    }, 0);
+
+    openPickerCleanup = () => {
+      picker.remove();
+      triggerBtn.classList.remove("open");
+      document.removeEventListener("click", onOutside);
+      messagesEl.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }
+
+  // Clipboard & WhatsApp Web Message Context Dropdown Menu (Copy, Download, View, Star, React)
+  let openMsgMenuCleanup = null;
+
+  function closeMessageMenu() {
+    if (openMsgMenuCleanup) {
+      openMsgMenuCleanup();
+      openMsgMenuCleanup = null;
+    }
+  }
+
+  function extractFileExt(name) {
+    const raw = String(name || "").trim();
+    const dot = raw.lastIndexOf(".");
+    if (dot <= 0 || dot === raw.length - 1) return "";
+    const ext = raw.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "");
+    return ext ? `.${ext}` : "";
+  }
+
+  function extractUrlsFromText(text) {
+    const raw = String(text || "");
+    const re = /https?:\/\/[^\s<>"']+/gi;
+    const found = [];
+    let m;
+    while ((m = re.exec(raw)) !== null) {
+      let url = m[0];
+      while (url.length > 0 && /[.,!?;:)\]]$/.test(url)) {
+        url = url.slice(0, -1);
+      }
+      if (url && !found.includes(url)) found.push(url);
+    }
+    return found;
+  }
+
+  async function copyTextToClipboard(text, successMsg = "Copied to clipboard") {
+    const val = String(text || "");
+    if (!val) {
+      showToast("Nothing to copy.", "info");
+      return false;
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(val);
+        showToast(successMsg, "success");
+        return true;
+      }
+    } catch {
+      // Fall through to execCommand fallback for restricted iframe contexts
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = val;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (ok) {
+        showToast(successMsg, "success");
+        return true;
+      }
+    } catch {
+      // Ignore fallback error
+    }
+    showToast("Copy blocked by browser permissions.", "error");
+    return false;
+  }
+
+  function openMessageMenu(chat, msg, media, rowEl, triggerBtn) {
+    const alreadyOpenForSame = triggerBtn.classList.contains("open");
+    closeReactionPicker();
+    closeMessageMenu();
+    if (alreadyOpenForSame) return;
+
+    const attName = extractAttachmentName(msg.body);
+    const cleanText = attName ? stripAttachmentMeta(msg.body) : msg.body;
+    const copyPayload = (cleanText || "").trim() || (attName || msg.body || "").trim();
+    const urls = extractUrlsFromText(msg.body);
+    const isImage = Boolean(media && media.mime.startsWith("image/"));
+    const isVideo = Boolean(media && media.mime.startsWith("video/"));
+    const isAudio = Boolean(media && media.mime.startsWith("audio/"));
+    const docMeta = media && !isImage && !isVideo && !isAudio ? getDocTypeMeta(media.name, media.mime) : null;
+    const extBadge = media ? extractFileExt(media.name).replace(/^\./, "").toUpperCase() : "";
+
+    const menu = document.createElement("div");
+    menu.className = "msg-context-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Message actions");
+
+    const addBtnItem = (iconSvg, label, onClick, opts = {}) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "msg-menu-item" + (opts.cls ? " " + opts.cls : "");
+      btn.setAttribute("role", "menuitem");
+      btn.innerHTML = `${iconSvg}<span>${escapeHtml(label)}</span>${opts.hint ? `<span class="msg-menu-hint">${escapeHtml(opts.hint)}</span>` : ""}`;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        closeMessageMenu();
+        onClick();
+      };
+      menu.appendChild(btn);
+    };
+
+    const addLinkDownload = (iconSvg, label, url, filename, hint) => {
+      const a = document.createElement("a");
+      a.className = "msg-menu-item";
+      a.setAttribute("role", "menuitem");
+      a.href = url;
+      a.download = filename;
+      a.innerHTML = `${iconSvg}<span>${escapeHtml(label)}</span>${hint ? `<span class="msg-menu-hint">${escapeHtml(hint)}</span>` : ""}`;
+      a.onclick = (e) => {
+        e.stopPropagation();
+        closeMessageMenu();
+        showToast(`Downloading ${filename}`, "success");
+      };
+      menu.appendChild(a);
+    };
+
+    const copyIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const dlIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+    const viewIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+    const linkIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
+    const micIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
+    const reactIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`;
+
+    if (copyPayload) {
+      addBtnItem(copyIcon, cleanText ? "Copy message" : "Copy file name", () => {
+        copyTextToClipboard(copyPayload, cleanText ? "Message copied to clipboard" : "File name copied");
+      });
+    }
+
+    if (urls.length > 0) {
+      addBtnItem(linkIcon, "Copy link", () => {
+        copyTextToClipboard(urls[0], "Link copied to clipboard");
+      });
+    }
+
+    if (media && media.url) {
+      addLinkDownload(dlIcon, "Download", media.url, media.name, extBadge || formatBytes(media.size));
+    }
+
+    if (media && media.url && (isImage || isVideo)) {
+      addBtnItem(viewIcon, "Open in viewer", () => {
+        openGalleryModal({ startMediaName: media.name, startMsgId: msg.id, fromChat: true });
+      });
+    } else if (media && media.url && docMeta && docMeta.canPreview) {
+      addBtnItem(viewIcon, "Preview document", () => {
+        openModal(`<iframe src="${media.url}" title="${escapeHtml(media.name)}"></iframe>`);
+      });
+    } else if (media && media.url && isAudio) {
+      addBtnItem(micIcon, "Play in Voice Playlist", () => {
+        setSidebarMode("voice");
+        if (window.innerWidth <= 780) sidebar.classList.add("open");
+        const tIdx = voiceTracks.findIndex((t) => t.msgId === msg.id || t.name.toLowerCase() === media.name.toLowerCase());
+        if (tIdx >= 0) playVoiceTrack(tIdx, true);
+      });
+    }
+
+    const sep = document.createElement("div");
+    sep.className = "msg-menu-sep";
+    menu.appendChild(sep);
+
+    addBtnItem(
+      createStarSvg(15, Boolean(msg.starred)),
+      msg.starred ? "Unstar message" : "Star message",
+      () => toggleMessageStar(chat, msg, rowEl),
+      { cls: msg.starred ? "starred" : "" }
+    );
+
+    addBtnItem(reactIcon, "React", () => {
+      const reactAnchor = (rowEl && rowEl.querySelector(".react-trigger")) || triggerBtn;
+      openReactionPicker(chat, msg, rowEl, reactAnchor);
+    });
+
+    document.body.appendChild(menu);
+    triggerBtn.classList.add("open");
+
+    const rect = triggerBtn.getBoundingClientRect();
+    const mRect = menu.getBoundingClientRect();
+    let top = rect.bottom + 6;
+    if (top + mRect.height > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - mRect.height - 6);
+    }
+    let left = rect.right - mRect.width;
+    if (left < 10) left = Math.min(window.innerWidth - mRect.width - 10, rect.left);
+    left = Math.max(10, Math.min(window.innerWidth - mRect.width - 10, left));
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(left)}px`;
+
+    const onOutside = (e) => {
+      if (!menu.contains(e.target) && !triggerBtn.contains(e.target)) closeMessageMenu();
+    };
+    const onScroll = () => closeMessageMenu();
+    setTimeout(() => {
+      document.addEventListener("click", onOutside);
+      messagesEl.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll);
+    }, 0);
+
+    openMsgMenuCleanup = () => {
+      menu.remove();
+      triggerBtn.classList.remove("open");
+      document.removeEventListener("click", onOutside);
+      messagesEl.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }
+
+  // Message Bookmarking / Starred Messages System (persisted locally per chat)
+  const STARRED_STORAGE_KEY = "wa_viewer_starred_v1";
+
+  function loadStarredStore() {
+    try {
+      const parsed = JSON.parse(safeGetStorage(STARRED_STORAGE_KEY, "{}"));
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveStarredStore(store) {
+    safeSetStorage(STARRED_STORAGE_KEY, JSON.stringify(store));
+  }
+
+  function chatStarKey(chat) {
+    return `${chat.isDemo ? "demo" : "chat"}:${String(chat.name || "").trim().toLowerCase()}`;
+  }
+
+  function applySavedStars(chat, opts = {}) {
+    if (!chat) return;
+    const store = loadStarredStore();
+    const key = chatStarKey(chat);
+    const saved = Array.isArray(store[key]) ? store[key] : null;
+    if (saved) {
+      const sigSet = new Set(saved);
+      for (const m of chat.messages) {
+        if (!m.system && sigSet.has(messageSignature(m))) {
+          m.starred = true;
+        }
+      }
+      return;
+    }
+    if (opts.defaultDemoStars) {
+      for (const m of chat.messages) {
+        if (!m.system && (m.body.includes("Sprint4-Report.pdf") || m.body.includes("Zero uploads — 100% client-side"))) {
+          m.starred = true;
+        }
+      }
+    }
+  }
+
+  function persistChatStars(chat) {
+    if (!chat) return;
+    const store = loadStarredStore();
+    const key = chatStarKey(chat);
+    store[key] = chat.messages
+      .filter((m) => !m.system && m.starred)
+      .map((m) => messageSignature(m));
+    saveStarredStore(store);
+  }
+
+  function syncStarredFilterUI(chat) {
+    const count = chat ? chat.messages.filter((m) => !m.system && m.starred).length : 0;
+    const isStarredFilter = Boolean(filterSelect && filterSelect.value === "starred");
+    if (starredCountBadge) {
+      starredCountBadge.textContent = String(count);
+      starredCountBadge.hidden = count === 0;
+    }
+    if (starredFilterBtn) {
+      starredFilterBtn.classList.toggle("active", isStarredFilter);
+      starredFilterBtn.setAttribute("aria-pressed", String(isStarredFilter));
+    }
+  }
+
+  function createStarSvg(size, filled) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+  }
+
+  function updateRowStarUI(rowEl, msg) {
+    if (!rowEl) return;
+    const btn = rowEl.querySelector(".star-trigger");
+    if (btn) {
+      btn.classList.toggle("starred", Boolean(msg.starred));
+      btn.setAttribute("aria-pressed", String(Boolean(msg.starred)));
+      btn.title = msg.starred ? "Unstar message" : "Star message";
+      btn.innerHTML = createStarSvg(13, Boolean(msg.starred));
+    }
+    const timeMeta = rowEl.querySelector(".time-meta");
+    if (timeMeta) {
+      let icon = timeMeta.querySelector(".msg-star-icon");
+      if (msg.starred && !icon) {
+        icon = document.createElement("span");
+        icon.className = "msg-star-icon";
+        icon.title = "Starred message";
+        icon.innerHTML = createStarSvg(10, true);
+        timeMeta.prepend(icon);
+      } else if (!msg.starred && icon) {
+        icon.remove();
+      }
+    }
+  }
+
+  function syncLightboxStarBtn(msg) {
+    if (!lightboxStarBtn) return;
+    const active = Boolean(msg && msg.starred);
+    lightboxStarBtn.classList.toggle("active", active);
+    lightboxStarBtn.setAttribute("aria-pressed", String(active));
+    lightboxStarBtn.title = active ? "Unstar message" : "Star message";
+    lightboxStarBtn.innerHTML = createStarSvg(18, active);
+  }
+
+  function toggleMessageStar(chat, msg, rowEl) {
+    if (!chat || !msg || msg.system) return;
+    msg.starred = !msg.starred;
+    persistChatStars(chat);
+
+    const targetRow = rowEl || messagesEl.querySelector(`.row[data-msg-id="${CSS.escape(msg.id)}"]`);
+    if (targetRow) updateRowStarUI(targetRow, msg);
+
+    if (galleryModal && galleryModal.classList.contains("open") && galleryLightboxIdx >= 0) {
+      const cur = galleryVisualItems[galleryLightboxIdx];
+      if (cur && cur.msgId === msg.id) syncLightboxStarBtn(msg);
+    }
+
+    syncStarredFilterUI(chat);
+    if (filterSelect.value === "starred" && !msg.starred) {
+      const prevTop = messagesEl.scrollTop;
+      renderMessages(chat, { preserveScroll: true, scrollTop: prevTop });
+    }
+  }
+
+  function removeChat(chatId) {
+    const idx = chats.findIndex((c) => c.id === chatId);
+    if (idx < 0) return;
+    if (activeId === chatId) {
+      resetVoicePlayer();
+      closeGalleryModal();
+    }
+    const [removed] = chats.splice(idx, 1);
+    if (removed && removed.mediaMap) {
+      for (const item of removed.mediaMap.values()) {
+        if (item && item.url) URL.revokeObjectURL(item.url);
+      }
+    }
+    if (activeId === chatId) {
+      activeId = chats[idx] ? chats[idx].id : (chats[idx - 1] ? chats[idx - 1].id : null);
+      searchInput.value = "";
+      filterSelect.value = "all";
+    }
+    renderSidebar();
+    renderChat();
+    showToast(`Closed "${removed.name}"`, "info");
+  }
+
+  function messageSignature(m) {
+    return `${m.date || ""}|${m.time || ""}|${m.sender || ""}|${m.body || ""}`;
+  }
+
+  function mergeUpdatedChat(existing, parsed, mediaMap) {
+    const prevUserMsgs = existing.messages.filter((m) => !m.system).length;
+    const userReactionsBySig = new Map();
+    const starredSigs = new Set();
+    for (const m of existing.messages) {
+      const sig = messageSignature(m);
+      const userReacts = (m.reactions || []).filter((r) => r.source === "user");
+      if (userReacts.length > 0) {
+        userReactionsBySig.set(sig, userReacts);
+      }
+      if (m.starred) starredSigs.add(sig);
+    }
+    for (const m of parsed.msgs) {
+      const sig = messageSignature(m);
+      const saved = userReactionsBySig.get(sig);
+      if (saved) {
+        if (!Array.isArray(m.reactions)) m.reactions = [];
+        for (const r of saved) {
+          if (!m.reactions.some((x) => x.emoji === r.emoji && x.sender === r.sender)) {
+            m.reactions.push(r);
+          }
+        }
+      }
+      if (starredSigs.has(sig)) m.starred = true;
+    }
+    if (existing.mediaMap) {
+      for (const item of existing.mediaMap.values()) {
+        if (item && item.url) URL.revokeObjectURL(item.url);
+      }
+    }
+    existing.messages = parsed.msgs;
+    existing.senders = parsed.senders;
+    if (!parsed.senders.includes(existing.me)) {
+      existing.me = parsed.senders[0] || "";
+    }
+    existing.mediaMap = mediaMap;
+    existing.mediaLowerMap = buildMediaLowerMap(mediaMap);
+    applySavedStars(existing);
+    const newUserMsgs = parsed.msgs.filter((m) => !m.system).length;
+    return Math.max(0, newUserMsgs - prevUserMsgs);
+  }
+
+  async function handleFiles(fileList) {
+    let loadedCount = 0;
+    let updatedInfo = null;
+    const prevActiveId = activeId;
+    const prevScrollTop = messagesEl.scrollTop;
+    const wasPinned = isPinnedToBottom;
+    const dzSpan = dropZone ? dropZone.querySelector("span") : null;
+    const prevDzText = dzSpan ? dzSpan.textContent : "";
+
+    if (dropZone) dropZone.classList.add("loading");
+    if (dzSpan) dzSpan.textContent = "Extracting backup locally…";
+
+    try {
+      for (const file of fileList) {
+        const lower = file.name.toLowerCase();
+        try {
+          let parsed = null;
+          let mediaMap = null;
+          let chatName = "";
+
+          if (lower.endsWith(".zip")) {
+            const buf = await file.arrayBuffer();
+            const zipFiles = await readZip(buf);
+            let chatEntry = null;
+            for (const [k, v] of zipFiles.entries()) {
+              if (k.toLowerCase().endsWith(".txt") && (!chatEntry || /_chat\.txt$|whatsapp chat/i.test(k))) {
+                chatEntry = { name: k, bytes: v };
+              }
+            }
+            if (!chatEntry) {
+              showToast(`No exported chat .txt found inside ${file.name}`, "error");
+              continue;
+            }
+            const text = new TextDecoder("utf-8").decode(chatEntry.bytes);
+            parsed = parseWhatsAppText(text);
+            if (parsed.msgs.length === 0) {
+              showToast(`No recognizable WhatsApp messages found in ${file.name}`, "error");
+              continue;
+            }
+            mediaMap = new Map();
+            for (const [k, v] of zipFiles.entries()) {
+              if (k === chatEntry.name) continue;
+              const base = k.split("/").pop();
+              if (!base) continue;
+              const mime = guessMime(base);
+              if (mediaMap.has(base)) {
+                const prev = mediaMap.get(base);
+                if (prev && prev.url) URL.revokeObjectURL(prev.url);
+              }
+              mediaMap.set(base, { url: URL.createObjectURL(new Blob([v], { type: mime })), size: v.length, mime, name: base });
+            }
+            chatName = file.name.replace(/\.zip$/i, "").replace(/^WhatsApp Chat with\s+/i, "");
+          } else if (lower.endsWith(".txt")) {
+            const text = await file.text();
+            parsed = parseWhatsAppText(text);
+            if (parsed.msgs.length === 0) {
+              showToast(`No recognizable WhatsApp messages found in ${file.name}`, "error");
+              continue;
+            }
+            mediaMap = new Map();
+            chatName = file.name.replace(/\.txt$/i, "").replace(/^WhatsApp Chat with\s+/i, "");
+          } else {
+            showToast(`Unsupported file "${file.name}". Please select a .zip or .txt export.`, "error");
+            continue;
+          }
+
+          const existing = chats.find((c) => !c.isDemo && c.name.toLowerCase() === chatName.toLowerCase());
+          if (existing) {
+            const isSameActive = existing.id === prevActiveId;
+            if (isSameActive) resetVoicePlayer();
+            const delta = mergeUpdatedChat(existing, parsed, mediaMap);
+            if (delta > 0) {
+              if (isSameActive && (!autoScrollEnabled || !wasPinned)) {
+                existing.unreadCount = (existing.unreadCount || 0) + delta;
+                updatedInfo = { chat: existing, delta, preserveReadingPos: true };
+              } else if (!autoScrollEnabled) {
+                existing.unreadCount = (existing.unreadCount || 0) + delta;
+                updatedInfo = { chat: existing, delta, preserveReadingPos: false };
+              } else {
+                existing.unreadCount = 0;
+                updatedInfo = { chat: existing, delta, preserveReadingPos: false };
+              }
+            } else {
+              updatedInfo = { chat: existing, delta: 0, preserveReadingPos: isSameActive && !wasPinned };
+            }
+            activeId = existing.id;
+            loadedCount++;
+          } else {
+            const id = "c_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+            const newChat = {
+              id,
+              name: chatName,
+              messages: parsed.msgs,
+              senders: parsed.senders,
+              me: parsed.senders[0] || "",
+              mediaMap,
+              mediaLowerMap: buildMediaLowerMap(mediaMap),
+              unreadCount: 0
+            };
+            applySavedStars(newChat);
+            chats.push(newChat);
+            activeId = id;
+            updatedInfo = null;
+            loadedCount++;
+          }
+        } catch (err) {
+          showToast(`Could not open ${file.name}: ${err.message || "Parse error"}`, "error");
+        }
+      }
+    } finally {
+      if (dropZone) dropZone.classList.remove("loading");
+      if (dzSpan) dzSpan.textContent = prevDzText || "Load one or more exported chats";
+    }
+
+    if (loadedCount > 0) {
+      searchInput.value = "";
+      filterSelect.value = "all";
+      renderSidebar();
+      if (updatedInfo && updatedInfo.preserveReadingPos) {
+        renderChat({ preserveScroll: true, scrollTop: prevScrollTop });
+      } else {
+        renderChat({ isNewLoad: true });
+      }
+      if (updatedInfo && updatedInfo.delta > 0) {
+        showToast(
+          `Updated "${updatedInfo.chat.name}" (+${formatNum(updatedInfo.delta)} new ${updatedInfo.delta === 1 ? "message" : "messages"})`,
+          "success"
+        );
+      } else {
+        showToast(`Loaded ${loadedCount} ${loadedCount === 1 ? "chat backup" : "chat backups"} locally`, "success");
+      }
+    }
+  }
+
+  function synthesizeDemoWav(notes, sampleRate = 8000) {
+    const totalSec = notes.reduce((acc, n) => acc + n.dur, 0);
+    const numSamples = Math.floor(sampleRate * totalSec);
+    const wavBuf = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(wavBuf);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, numSamples * 2, true);
+    let cursor = 0;
+    for (const note of notes) {
+      const count = Math.floor(sampleRate * note.dur);
+      for (let i = 0; i < count && cursor < numSamples; i++, cursor++) {
+        const t = i / sampleRate;
+        const attack = Math.min(1, t / 0.035);
+        const release = Math.max(0, 1 - t / note.dur);
+        const env = Math.sin(attack * Math.PI / 2) * release;
+        const val = note.freq > 0 ? Math.sin(2 * Math.PI * note.freq * t) * 0.24 * env : 0;
+        view.setInt16(44 + cursor * 2, Math.round(val * 32767), true);
+      }
+    }
+    return new Blob([wavBuf], { type: "audio/wav" });
+  }
+
+  // Generate local in-memory sample media blobs for the demo chat (zero network requests)
+  function createDemoMediaMap() {
+    const mediaMap = new Map();
+
+    const addSvg = (name, svg) => {
+      const blob = new Blob([svg], { type: "image/svg+xml" });
+      mediaMap.set(name, {
+        url: URL.createObjectURL(blob),
+        size: blob.size,
+        mime: "image/svg+xml",
+        name
+      });
+    };
+
+    addSvg("IMG-20261214-WA0001.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+      <rect width="640" height="400" fill="#0b141a"/>
+      <rect x="28" y="28" width="584" height="344" rx="14" fill="#111b21" stroke="#2a3942"/>
+      <text x="56" y="76" fill="#e9edef" font-family="system-ui,sans-serif" font-size="22" font-weight="700">Launch Checklist — Sprint 4</text>
+      <text x="56" y="104" fill="#8696a0" font-family="system-ui,sans-serif" font-size="14">Offline ZIP extraction · Media gallery · Voice playlist</text>
+      <rect x="56" y="138" width="490" height="16" rx="8" fill="#202c33"/>
+      <rect x="56" y="138" width="430" height="16" rx="8" fill="#00a884"/>
+      <text x="56" y="184" fill="#e9edef" font-family="system-ui,sans-serif" font-size="14">Parser coverage: 96% across Android &amp; iOS backups</text>
+      <rect x="56" y="206" width="490" height="16" rx="8" fill="#202c33"/>
+      <rect x="56" y="206" width="472" height="16" rx="8" fill="#53bdeb"/>
+      <text x="56" y="252" fill="#e9edef" font-family="system-ui,sans-serif" font-size="14">Zero-upload browser privacy verified in offline mode</text>
+      <text x="56" y="330" fill="#00a884" font-family="system-ui,sans-serif" font-size="13" font-weight="600">IMG-20261214-WA0001.svg · Sprint 4 Snapshot</text>
+    </svg>`);
+
+    addSvg("IMG-20261214-WA0002.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+      <rect width="640" height="400" fill="#101a21"/>
+      <rect x="28" y="28" width="584" height="344" rx="14" fill="#18252d" stroke="#2a3942"/>
+      <text x="56" y="74" fill="#e9edef" font-family="system-ui,sans-serif" font-size="21" font-weight="700">Media Gallery &amp; Lightbox Spec</text>
+      <text x="56" y="100" fill="#8696a0" font-family="system-ui,sans-serif" font-size="13.5">Grid browse · Filmstrip scrub · Keyboard arrow navigation</text>
+      <rect x="56" y="128" width="162" height="114" rx="10" fill="#0f2f2b" stroke="#00a884"/>
+      <rect x="236" y="128" width="162" height="114" rx="10" fill="#162938" stroke="#53bdeb"/>
+      <rect x="416" y="128" width="162" height="114" rx="10" fill="#25213a" stroke="#a695e7"/>
+      <circle cx="137" cy="185" r="22" fill="#00a884" opacity="0.28"/>
+      <polygon points="310,168 340,185 310,202" fill="#53bdeb"/>
+      <rect x="462" y="168" width="70" height="34" rx="6" fill="#a695e7" opacity="0.35"/>
+      <rect x="56" y="266" width="522" height="32" rx="8" fill="#0b141a"/>
+      <text x="72" y="287" fill="#8696a0" font-family="system-ui,sans-serif" font-size="12.5">All · Photos · Videos · Sender filter · Jump to message</text>
+      <text x="56" y="340" fill="#53bdeb" font-family="system-ui,sans-serif" font-size="13" font-weight="600">IMG-20261214-WA0002.svg · UI Wireframe</text>
+    </svg>`);
+
+    addSvg("IMG-20261214-WA0004.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+      <rect width="640" height="400" fill="#0d161c"/>
+      <rect x="28" y="28" width="584" height="344" rx="14" fill="#142028" stroke="#2a3942"/>
+      <text x="56" y="74" fill="#e9edef" font-family="system-ui,sans-serif" font-size="21" font-weight="700">Weekly Activity Benchmark</text>
+      <text x="56" y="100" fill="#8696a0" font-family="system-ui,sans-serif" font-size="13.5">Client-side parsing speed &amp; memory telemetry</text>
+      <rect x="70" y="220" width="58" height="72" rx="6" fill="#00a884" opacity="0.65"/>
+      <rect x="150" y="182" width="58" height="110" rx="6" fill="#00a884" opacity="0.8"/>
+      <rect x="230" y="156" width="58" height="136" rx="6" fill="#00a884"/>
+      <rect x="310" y="196" width="58" height="96" rx="6" fill="#53bdeb" opacity="0.85"/>
+      <rect x="390" y="138" width="58" height="154" rx="6" fill="#00a884"/>
+      <rect x="470" y="168" width="58" height="124" rx="6" fill="#e5a04d" opacity="0.85"/>
+      <line x1="56" y1="292" x2="564" y2="292" stroke="#2a3942" stroke-width="2"/>
+      <text x="56" y="340" fill="#e5a04d" font-family="system-ui,sans-serif" font-size="13" font-weight="600">IMG-20261214-WA0004.svg · Benchmark Chart</text>
+    </svg>`);
+
+    const addAudio = (name, notes) => {
+      const blob = synthesizeDemoWav(notes);
+      mediaMap.set(name, {
+        url: URL.createObjectURL(blob),
+        size: blob.size,
+        mime: "audio/wav",
+        name
+      });
+    };
+
+    addAudio("PTT-20261213-WA0001.wav", [
+      { freq: 392.0, dur: 0.32 },
+      { freq: 493.88, dur: 0.32 },
+      { freq: 587.33, dur: 0.48 }
+    ]);
+    addAudio("PTT-20261214-WA0003.wav", [
+      { freq: 440.0, dur: 0.36 },
+      { freq: 554.37, dur: 0.36 },
+      { freq: 659.25, dur: 0.42 },
+      { freq: 880.0, dur: 0.44 }
+    ]);
+    addAudio("PTT-20261214-WA0006.wav", [
+      { freq: 523.25, dur: 0.3 },
+      { freq: 659.25, dur: 0.3 },
+      { freq: 783.99, dur: 0.35 },
+      { freq: 1046.5, dur: 0.5 }
+    ]);
+
+    const docText = "WhatsApp Chat Viewer — Release Checklist\n\n1. Local ZIP & TXT parsing via DecompressionStream\n2. Photo & Video Grid Gallery + WhatsApp Web Lightbox (Zoom, Rotate, Pan, Star, React)\n3. Dedicated Voice Note Playlist sidebar with continuous playback & ZIP export\n4. Summary statistics panel, activity timeline & word cloud\n5. Parsed & interactive emoji reaction tags + Starred message bookmarking\n6. Standardized WhatsApp .txt, JSON, CSV, and PDF report export\n";
+    const docBlob = new Blob([docText], { type: "text/plain" });
+    mediaMap.set("Release-Notes.txt", {
+      url: URL.createObjectURL(docBlob),
+      size: docBlob.size,
+      mime: "text/plain",
+      name: "Release-Notes.txt"
+    });
+
+    const pdfBlob = createMinimalPdfBlob("Sprint 4 Release Report", [
+      "WhatsApp Chat Viewer - Offline Backup Report",
+      "Status: Verified 100% client-side in browser",
+      "Features: Starred messages, WhatsApp .txt export,",
+      "WhatsApp Web document badges (PDF, Word, Excel),",
+      "and zoomable media viewer with rotate & pan."
+    ]);
+    mediaMap.set("Sprint4-Report.pdf", {
+      url: URL.createObjectURL(pdfBlob),
+      size: pdfBlob.size,
+      mime: "application/pdf",
+      name: "Sprint4-Report.pdf"
+    });
+
+    const docxText = "Project Brief — Sprint 4 Offline Chat Viewer\n\nDeliverables:\n- Authentic WhatsApp Web document cards (PDF, Word, Excel, PowerPoint)\n- Starred messages bookmarking & quick filter\n- Standardized WhatsApp .txt round-trip export\n- WhatsApp Web media viewer with zoom, pan, rotate, star, and reactions\n";
+    const docxBlob = new Blob([docxText], {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    });
+    mediaMap.set("Project-Brief.docx", {
+      url: URL.createObjectURL(docxBlob),
+      size: docxBlob.size,
+      mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      name: "Project-Brief.docx"
+    });
+
+    return mediaMap;
+  }
+
+  function createMinimalPdfBlob(title, lines) {
+    const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+    const textCmds = [
+      "BT",
+      "/F1 16 Tf",
+      "50 740 Td",
+      `(${esc(title)}) Tj`,
+      "/F1 11 Tf",
+      "0 -28 Td",
+      ...lines.map((line, i) => `${i === 0 ? "" : "0 -18 Td "}(${esc(line)}) Tj`),
+      "ET"
+    ].join("\n");
+
+    const encoder = new TextEncoder();
+    const header = "%PDF-1.4\n";
+    const objects = [
+      "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+      "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+      "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
+      "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+      `5 0 obj\n<< /Length ${encoder.encode(textCmds).length} >>\nstream\n${textCmds}\nendstream\nendobj\n`
+    ];
+
+    let body = header;
+    const offsets = [0];
+    for (const obj of objects) {
+      offsets.push(encoder.encode(body).length);
+      body += obj;
+    }
+    const xrefPos = encoder.encode(body).length;
+    let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i < offsets.length; i++) {
+      xref += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+    }
+    const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    return new Blob([body + xref + trailer], { type: "application/pdf" });
+  }
+
+  function loadDemoChat() {
+    const existingDemo = chats.find((c) => c.isDemo);
+    if (existingDemo) {
+      if (activeId !== existingDemo.id) {
+        resetVoicePlayer();
+        closeGalleryModal();
+      }
+      activeId = existingDemo.id;
+      searchInput.value = "";
+      filterSelect.value = "all";
+      renderSidebar();
+      renderChat();
+      return;
+    }
+
+    const sample = [
+      "09/12/2026, 10:05 - Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.",
+      "09/12/2026, 10:06 - Aarav: Kicking off Sprint 4 prep! Let's collect all exported backup files in one place.",
+      "09/12/2026, 10:09 - You: Sounds good. I'll verify both Android and iOS ZIP backup exports locally in the browser.",
+      "09/12/2026, 10:14 - Maya: Count me in — I'll review dark theme and light theme contrast across every panel.",
+      "10/12/2026, 11:20 - Maya: Tested a 45 MB backup archive in Chrome. DecompressionStream parsed the backup in under a second.",
+      "10/12/2026, 11:22 - Aarav: Reacted 🔥 to \"DecompressionStream parsed\"",
+      "10/12/2026, 11:24 - Rohan: Nice! Did OPUS voice notes and audio clips play smoothly offline?",
+      "10/12/2026, 11:26 - Maya: Yep, inline audio controls and the continuous voice note playlist work smoothly.",
+      "10/12/2026, 11:30 - You: Let's also verify search highlighting and filter speed on large backup exports.",
+      "10/12/2026, 11:35 - Aarav: Logged and verified across all test archives.",
+      "11/12/2026, 14:40 - Rohan: Quick update: PDF preview modal handles multi-page receipts and documents cleanly.",
+      "11/12/2026, 14:42 - Rohan: Sprint4-Report.pdf (file attached)\nUpdated PDF release summary for review.",
+      "11/12/2026, 14:44 - You: Awesome, zero uploads confirmed in the browser network panel — complete offline privacy.",
+      "12/12/2026, 16:05 - Aarav: Started working on emoji reaction parsing for Android and iOS chat exports.",
+      "12/12/2026, 16:08 - Maya: Make sure reaction tags can also be toggled cleanly inside the chat view.",
+      "12/12/2026, 16:10 - Maya: IMG-20261214-WA0002.svg (file attached)\nDrafting the Photo & Video Grid Gallery + Lightbox layout.",
+      "12/12/2026, 16:12 - You: Good call — adding a per-message emoji picker plus a global Reactions toggle.",
+      "12/12/2026, 16:15 - Rohan: And a summary stats modal with media breakdown, word cloud, and activity timeline!",
+      "12/12/2026, 16:17 - You: Reacted 👍 to \"summary stats modal\"",
+      "13/12/2026, 18:10 - Maya: Recorded a quick status voice note before wrapping today's design pass.",
+      "13/12/2026, 18:11 - Maya: PTT-20261213-WA0001.wav (file attached)",
+      "13/12/2026, 18:12 - Aarav: Hey team! Did you export the project backup ZIP with media?",
+      "13/12/2026, 18:13 - Maya: Yes! Dropping the sprint snapshot here so everyone can verify offline.",
+      "13/12/2026, 18:14 - Maya: IMG-20261214-WA0001.svg (file attached)\nHere is the Sprint 4 checklist progress.",
+      "13/12/2026, 18:15 - Aarav: Reacted 🔥 to \"IMG-20261214-WA0001.svg\"",
+      "13/12/2026, 18:15 - You: Reacted 👍 to \"IMG-20261214-WA0001.svg\"",
+      "13/12/2026, 18:16 - Rohan: Looks super clean! I recorded a quick voice note summarizing the deployment steps.",
+      "13/12/2026, 18:17 - Rohan: PTT-20261214-WA0003.wav (file attached)",
+      "13/12/2026, 18:18 - Maya: Reacted ❤️ to a voice message",
+      "14/12/2026, 09:12 - Aarav: IMG-20261214-WA0004.svg (file attached)\nWeekly activity benchmark across our sample archives.",
+      "14/12/2026, 09:14 - Maya: Project-Brief.docx (file attached)\nWord brief with viewer shortcuts and checklist.",
+      "14/12/2026, 09:16 - Aarav: Also attached the walkthrough video clip from QA.",
+      "14/12/2026, 09:16 - Aarav: VID-20261214-WA0005.mp4 (file attached)\nDemo recording of mobile filter view",
+      "14/12/2026, 09:17 - You: Yes, exported with media! You can browse everything in the Media Gallery or listen to voice notes back-to-back.",
+      "14/12/2026, 09:18 - Aarav: PTT-20261214-WA0006.wav (file attached)",
+      "14/12/2026, 09:18 - Aarav: Nice! Can we also export structured JSON or standardized WhatsApp .txt backups?",
+      "14/12/2026, 09:19 - You: Zero uploads — 100% client-side in your browser, including JSON & WhatsApp .txt export and word cloud analysis. Check https://github.com/oathanrex/whatsapp-chat-viewer",
+      "14/12/2026, 09:20 - Maya: Reacted 👏 to \"Zero uploads — 100% client-side\"",
+      "14/12/2026, 09:20 - Rohan: Reacted 👍 to \"Zero uploads — 100% client-side\"",
+      "14/12/2026, 09:21 - You: Release-Notes.txt (file attached)\nFull checklist for today's review."
+    ].join("\n");
+    const parsed = parseWhatsAppText(sample);
+    const id = "demo_" + Date.now();
+    const mediaMap = createDemoMediaMap();
+    const demoChat = {
+      id,
+      isDemo: true,
+      name: "Sample Demo Chat",
+      messages: parsed.msgs,
+      senders: parsed.senders,
+      me: "You",
+      mediaMap,
+      mediaLowerMap: buildMediaLowerMap(mediaMap),
+      unreadCount: 0
+    };
+    applySavedStars(demoChat, { defaultDemoStars: true });
+    chats.push(demoChat);
+    activeId = id;
+    searchInput.value = "";
+    filterSelect.value = "all";
+    renderSidebar();
+    renderChat({ isNewLoad: true });
+  }
+
+  function renderSidebar() {
+    if (sidebarChatsCount) sidebarChatsCount.textContent = String(chats.length);
+    chatList.innerHTML = "";
+    for (const c of chats) {
+      const div = document.createElement("div");
+      div.className = "chat-item" + (c.id === activeId ? " active" : "");
+
+      const main = document.createElement("div");
+      main.className = "chat-item-main";
+      main.setAttribute("role", "button");
+      main.setAttribute("tabindex", "0");
+      const openThisChat = () => {
+        if (activeId !== c.id) {
+          resetVoicePlayer();
+          closeGalleryModal();
+        }
+        activeId = c.id;
+        sidebar.classList.remove("open");
+        searchInput.value = "";
+        filterSelect.value = "all";
+        renderSidebar();
+        renderChat();
+      };
+      main.onclick = openThisChat;
+      main.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openThisChat();
+        }
+      };
+      const last = c.messages[c.messages.length - 1];
+      const msgCount = c.messages.filter((m) => !m.system).length;
+      main.innerHTML = `<div class="chat-name"></div><div class="chat-meta"><span>${formatNum(msgCount)} msgs · ${formatNum(c.mediaMap.size)} files</span><span>${last ? escapeHtml(last.date) : ""}</span></div>`;
+      main.querySelector(".chat-name").textContent = c.name;
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "chat-remove-btn";
+      delBtn.title = `Close ${c.name}`;
+      delBtn.setAttribute("aria-label", `Close ${c.name}`);
+      delBtn.textContent = "×";
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        removeChat(c.id);
+      };
+
+      div.appendChild(main);
+      div.appendChild(delBtn);
+      chatList.appendChild(div);
+    }
+  }
+
+  function updateChatSubtitle(chat, shownCount, isFiltered) {
+    const stats = computeChatStats(chat);
+    if (isFiltered) {
+      chatSubtitle.textContent = `Showing ${formatNum(shownCount)} of ${formatNum(stats.totalMessages)} messages · ${formatNum(stats.participants.length)} participants`;
+    } else {
+      chatSubtitle.textContent = `${formatNum(stats.totalMessages)} messages · ${formatNum(stats.media.total)} media/docs · ${formatNum(stats.participants.length)} participants`;
+    }
+  }
+
+  function renderChat(opts = {}) {
+    closeReactionPicker();
+    closeMessageMenu();
     const chat = chats.find((c) => c.id === activeId);
     if (!chat) {
       chatHeader.hidden = true;
       messagesEl.hidden = true;
       emptyState.hidden = false;
+      renderSidebarStats(null);
+      renderVoicePlaylist(null);
+      syncStarredFilterUI(null);
+      updateJumpLatestVisibility();
       return;
     }
     emptyState.hidden = true;
     chatHeader.hidden = false;
     messagesEl.hidden = false;
     chatTitle.textContent = chat.name;
-    chatSubtitle.textContent = `${chat.messages.length} messages · ${chat.mediaMap.size} media/docs`;
 
-    meSelect.innerHTML = `<option value="">(All Left)</option>` + chat.senders.map(s => `<option value="${escapeHtml(s)}"${s === chat.me ? " selected" : ""}>${escapeHtml(s)}</option>`).join("");
-    meSelect.onchange = () => { chat.me = meSelect.value; renderMessages(chat); };
+    meSelect.innerHTML = `<option value="">(All Left)</option>` + chat.senders.map((s) => `<option value="${escapeHtml(s)}"${s === chat.me ? " selected" : ""}>${escapeHtml(s)}</option>`).join("");
+    meSelect.onchange = () => {
+      chat.me = meSelect.value;
+      renderMessages(chat, { preserveScroll: true, scrollTop: messagesEl.scrollTop });
+    };
 
-    renderMessages(chat);
+    renderSidebarStats(chat);
+    renderVoicePlaylist(chat);
+    syncStarredFilterUI(chat);
+    if (galleryModal && galleryModal.classList.contains("open")) {
+      refreshGalleryForChat(chat);
+    }
+    renderMessages(chat, opts);
   }
 
-  function renderMessages(chat) {
+  function renderMessages(chat, opts = {}) {
+    closeReactionPicker();
+    closeMessageMenu();
+    syncStarredFilterUI(chat);
     const q = searchInput.value.trim().toLowerCase();
     const filter = filterSelect.value;
+    const isFiltered = Boolean(q || filter !== "all");
     messagesEl.innerHTML = "";
     let lastDate = "";
+    let renderedUserMsgs = 0;
+    let renderedAny = 0;
     const frag = document.createDocumentFragment();
 
     for (const m of chat.messages) {
       const attName = extractAttachmentName(m.body);
-      if (filter === "media" && !attName) continue;
+      const hasOmittedMedia = !attName && Boolean(detectOmittedMediaCategory(m.body));
+      if (filter === "media" && !attName && !hasOmittedMedia) continue;
       if (filter === "links" && !/https?:\/\//i.test(m.body)) continue;
+      if (filter === "reactions" && (!m.reactions || m.reactions.length === 0)) continue;
+      if (filter === "starred" && !m.starred) continue;
       if (q && !m.body.toLowerCase().includes(q) && !(m.sender || "").toLowerCase().includes(q)) continue;
 
       if (m.date !== lastDate) {
         lastDate = m.date;
         const dp = document.createElement("div");
         dp.className = "date-pill";
+        dp.dataset.date = m.date;
         dp.textContent = m.date;
         frag.appendChild(dp);
       }
       if (m.system) {
+        renderedAny++;
         const sp = document.createElement("div");
         sp.className = "sys-pill";
         sp.textContent = m.body;
@@ -270,9 +2729,15 @@
         continue;
       }
 
+      renderedUserMsgs++;
+      renderedAny++;
       const isMe = chat.me && m.sender === chat.me;
       const row = document.createElement("div");
       row.className = "row " + (isMe ? "out" : "in");
+      row.dataset.msgId = m.id;
+
+      const bubbleWrap = document.createElement("div");
+      bubbleWrap.className = "bubble-wrap";
 
       const bubble = document.createElement("div");
       bubble.className = "bubble";
@@ -285,14 +2750,9 @@
         bubble.appendChild(sn);
       }
 
-      const media = attName ? chat.mediaMap.get(attName) : null;
-      let cleanText = m.body;
-      if (attName) {
-        cleanText = cleanText
-          .replace(/<attached:\s*[^>]+>/gi, "")
-          .replace(/^[^\n]+?\.[a-z0-9]{2,5}\s+\(file attached\)/gim, "")
-          .trim();
-      }
+      const media = attName ? findMedia(chat, attName) : null;
+      const cleanText = attName ? stripAttachmentMeta(m.body) : m.body;
+      let mediaMenuHost = null;
 
       if (media) {
         if (media.mime.startsWith("image/")) {
@@ -302,8 +2762,13 @@
           img.src = media.url;
           img.alt = media.name;
           img.loading = "lazy";
-          img.onclick = () => openModal(`<img src="${media.url}" alt="${escapeHtml(media.name)}" />`);
+          img.addEventListener("load", () => {
+            if (autoScrollEnabled && isPinnedToBottom) scrollToLatest(false);
+            else updateJumpLatestVisibility();
+          });
+          img.onclick = () => openGalleryModal({ startMediaName: media.name, startMsgId: m.id, fromChat: true });
           box.appendChild(img);
+          mediaMenuHost = box;
           bubble.appendChild(box);
         } else if (media.mime.startsWith("video/")) {
           const box = document.createElement("div");
@@ -313,6 +2778,20 @@
           vid.controls = true;
           vid.preload = "metadata";
           box.appendChild(vid);
+
+          const expBtn = document.createElement("button");
+          expBtn.type = "button";
+          expBtn.className = "video-expand-btn";
+          expBtn.title = "Open in media viewer";
+          expBtn.setAttribute("aria-label", `Open ${media.name} in media viewer`);
+          expBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+          expBtn.onclick = (e) => {
+            e.stopPropagation();
+            vid.pause();
+            openGalleryModal({ startMediaName: media.name, startMsgId: m.id, fromChat: true });
+          };
+          box.appendChild(expBtn);
+          mediaMenuHost = box;
           bubble.appendChild(box);
         } else if (media.mime.startsWith("audio/")) {
           const box = document.createElement("div");
@@ -323,22 +2802,21 @@
           box.appendChild(aud);
           bubble.appendChild(box);
         } else {
-          const card = document.createElement("div");
-          card.className = "doc-card";
-          card.innerHTML = `
-            <div>
-              <div class="doc-name"></div>
-              <div class="doc-size">${formatBytes(media.size)}</div>
-            </div>
-            <div class="doc-actions">
-              ${media.mime === "application/pdf" || media.mime === "text/plain" ? `<button class="doc-btn preview-btn" type="button">Open</button>` : ""}
-              <a class="doc-btn" href="${media.url}" download="${escapeHtml(media.name)}">Save</a>
-            </div>
-          `;
-          card.querySelector(".doc-name").textContent = media.name;
-          const prevBtn = card.querySelector(".preview-btn");
-          if (prevBtn) prevBtn.onclick = () => openModal(`<iframe src="${media.url}" title="${escapeHtml(media.name)}"></iframe>`);
-          bubble.appendChild(card);
+          bubble.appendChild(renderWhatsAppDocCard(media));
+        }
+      }
+
+      if (!media && attName) {
+        const guessed = guessMime(attName);
+        if (!guessed.startsWith("image/") && !guessed.startsWith("video/") && !guessed.startsWith("audio/")) {
+          bubble.appendChild(renderWhatsAppDocCard({ name: attName, mime: guessed, size: 0, url: null }));
+        } else {
+          const attDiv = document.createElement("div");
+          attDiv.style.color = "var(--muted)";
+          attDiv.style.fontSize = "12px";
+          attDiv.style.marginBottom = cleanText ? "4px" : "0";
+          attDiv.textContent = "📎 " + attName + " (not in ZIP)";
+          bubble.appendChild(attDiv);
         }
       }
 
@@ -346,54 +2824,1956 @@
         const span = document.createElement("span");
         span.innerHTML = formatBody(cleanText, q);
         bubble.appendChild(span);
-      } else if (!media && attName) {
-        const span = document.createElement("span");
-        span.style.color = "var(--muted)";
-        span.textContent = "📎 " + attName + " (not in ZIP)";
-        bubble.appendChild(span);
       }
 
+      const menuBtn = document.createElement("button");
+      menuBtn.type = "button";
+      menuBtn.className = "msg-menu-btn" + (mediaMenuHost ? " over-media" : "");
+      menuBtn.title = "Message options (Copy, Download, Star)";
+      menuBtn.setAttribute("aria-label", "Message options");
+      menuBtn.setAttribute("aria-haspopup", "menu");
+      menuBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+      menuBtn.onclick = (e) => {
+        e.stopPropagation();
+        openMessageMenu(chat, m, media, row, menuBtn);
+      };
+      if (mediaMenuHost) {
+        mediaMenuHost.appendChild(menuBtn);
+      } else {
+        bubble.appendChild(menuBtn);
+      }
+
+      const timeMeta = document.createElement("span");
+      timeMeta.className = "time-meta";
+      if (m.starred) {
+        const starBadge = document.createElement("span");
+        starBadge.className = "msg-star-icon";
+        starBadge.title = "Starred message";
+        starBadge.innerHTML = createStarSvg(10, true);
+        timeMeta.appendChild(starBadge);
+      }
       const tm = document.createElement("span");
       tm.className = "time";
       tm.textContent = m.time;
-      bubble.appendChild(tm);
+      timeMeta.appendChild(tm);
+      bubble.appendChild(timeMeta);
 
-      row.appendChild(bubble);
+      const msgActions = document.createElement("div");
+      msgActions.className = "msg-actions";
+
+      const starBtn = document.createElement("button");
+      starBtn.type = "button";
+      starBtn.className = "star-trigger" + (m.starred ? " starred" : "");
+      starBtn.title = m.starred ? "Unstar message" : "Star message";
+      starBtn.setAttribute("aria-label", m.starred ? "Unstar message" : "Star message");
+      starBtn.setAttribute("aria-pressed", String(Boolean(m.starred)));
+      starBtn.innerHTML = createStarSvg(13, Boolean(m.starred));
+      starBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleMessageStar(chat, m, row);
+      };
+
+      const reactBtn = document.createElement("button");
+      reactBtn.type = "button";
+      reactBtn.className = "react-trigger";
+      reactBtn.title = "Add or toggle reaction";
+      reactBtn.setAttribute("aria-label", "Add or toggle emoji reaction");
+      reactBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`;
+      reactBtn.onclick = (e) => {
+        e.stopPropagation();
+        openReactionPicker(chat, m, row, reactBtn);
+      };
+
+      msgActions.appendChild(starBtn);
+      msgActions.appendChild(reactBtn);
+
+      bubbleWrap.appendChild(bubble);
+      bubbleWrap.appendChild(msgActions);
+      row.appendChild(bubbleWrap);
+
+      renderRowReactions(chat, m, row);
+
       frag.appendChild(row);
     }
 
+    updateChatSubtitle(chat, renderedUserMsgs, isFiltered);
+
+    if (renderedAny === 0 && isFiltered) {
+      const emptyBox = document.createElement("div");
+      emptyBox.className = "filter-empty-state";
+      emptyBox.innerHTML = `
+        <p>${filter === "starred" && !q ? "No starred messages yet." : "No messages match your current filter."}</p>
+        <span>${filter === "starred" && !q ? "Hover any message bubble and click the star icon to bookmark important messages." : (q ? `Search: "${escapeHtml(searchInput.value.trim())}"` : `Filter: ${escapeHtml(filterSelect.options[filterSelect.selectedIndex].text)}`)}</span>
+        <button class="btn btn-ghost btn-sm" type="button">Reset filters</button>
+      `;
+      emptyBox.querySelector("button").onclick = () => {
+        searchInput.value = "";
+        filterSelect.value = "all";
+        renderMessages(chat);
+      };
+      messagesEl.appendChild(emptyBox);
+      updateJumpLatestVisibility();
+      return;
+    }
+
     messagesEl.appendChild(frag);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (opts.preserveScroll && typeof opts.scrollTop === "number") {
+      messagesEl.scrollTop = opts.scrollTop;
+      updateJumpLatestVisibility();
+    } else if (isFiltered) {
+      messagesEl.scrollTop = 0;
+      updateJumpLatestVisibility();
+    } else if (autoScrollEnabled || opts.forceScrollBottom) {
+      scrollToLatest(false);
+      requestAnimationFrame(() => scrollToLatest(false));
+    } else {
+      messagesEl.scrollTop = 0;
+      requestAnimationFrame(() => {
+        const overflows = messagesEl.scrollHeight > messagesEl.clientHeight + 140;
+        if (opts.isNewLoad && overflows && !chat.unreadCount && renderedUserMsgs > 0) {
+          chat.unreadCount = renderedUserMsgs;
+        }
+        updateJumpLatestVisibility();
+      });
+    }
   }
+
+  // Pure-JS Store ZIP writer (CRC32 + UTF-8 headers) for 1-click Download All Voice Notes
+  const CRC32_TABLE = (() => {
+    const tbl = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      tbl[n] = c >>> 0;
+    }
+    return tbl;
+  })();
+
+  function crc32(u8) {
+    let c = 0xffffffff;
+    for (let i = 0; i < u8.length; i++) {
+      c = CRC32_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function buildStoreZip(entries) {
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    const usedNames = new Map();
+
+    for (const entry of entries) {
+      let safeName = String(entry.name || "audio.ogg").replace(/[\\/]+/g, "_");
+      const key = safeName.toLowerCase();
+      if (usedNames.has(key)) {
+        const count = usedNames.get(key) + 1;
+        usedNames.set(key, count);
+        const dot = safeName.lastIndexOf(".");
+        safeName = dot > 0 ? `${safeName.slice(0, dot)}_${count}${safeName.slice(dot)}` : `${safeName}_${count}`;
+      } else {
+        usedNames.set(key, 1);
+      }
+
+      const nameBytes = enc.encode(safeName);
+      const data = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes);
+      const sum = crc32(data);
+
+      const lh = new ArrayBuffer(30 + nameBytes.length);
+      const lv = new DataView(lh);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+      lv.setUint16(8, 0, true);      // Store (uncompressed)
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0, true);
+      lv.setUint32(14, sum, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      new Uint8Array(lh, 30).set(nameBytes);
+      localParts.push(new Uint8Array(lh), data);
+
+      const ch = new ArrayBuffer(46 + nameBytes.length);
+      const cv = new DataView(ch);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0, true);
+      cv.setUint32(16, sum, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      new Uint8Array(ch, 46).set(nameBytes);
+      centralParts.push(new Uint8Array(ch));
+
+      offset += 30 + nameBytes.length + data.length;
+    }
+
+    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+    const eocd = new ArrayBuffer(22);
+    const ev = new DataView(eocd);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: "application/zip" });
+  }
+
+  function formatDuration(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const total = Math.round(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+
+  function jumpToMessage(chat, msgId) {
+    if (!chat || !msgId) return;
+    let row = [...messagesEl.querySelectorAll(".row")].find((el) => el.dataset.msgId === msgId);
+    if (!row && (searchInput.value.trim() || filterSelect.value !== "all")) {
+      searchInput.value = "";
+      filterSelect.value = "all";
+      renderMessages(chat);
+      row = [...messagesEl.querySelectorAll(".row")].find((el) => el.dataset.msgId === msgId);
+    }
+    if (row) {
+      sidebar.classList.remove("open");
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+      row.classList.add("jump-highlight");
+      setTimeout(() => row.classList.remove("jump-highlight"), 1900);
+    }
+  }
+
+  // =========================================================================
+  // All Media Gallery Hub (Photos, Videos, Docs, Links, Voice + Extensions)
+  // =========================================================================
+  let galleryAllItems = [];
+  let galleryFilteredItems = [];
+  let galleryVisualItems = [];
+  let galleryFilter = "all";
+  let galleryLightboxIdx = -1;
+  let galleryOpenedFromChat = false;
+
+  const galleryPreviewAudio = new Audio();
+  galleryPreviewAudio.preload = "metadata";
+  let galleryPlayingId = null;
+
+  function stopGalleryPreviewAudio() {
+    if (!galleryPreviewAudio.paused) {
+      try { galleryPreviewAudio.pause(); } catch { /* ignore */ }
+    }
+    galleryPlayingId = null;
+    if (galleryGridBody) {
+      galleryGridBody.querySelectorAll(".gallery-voice-play.playing").forEach((b) => {
+        b.classList.remove("playing");
+        b.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+      });
+    }
+  }
+  galleryPreviewAudio.addEventListener("ended", stopGalleryPreviewAudio);
+
+  function getMonthGroupLabel(dateStr, dateOrder) {
+    if (!dateStr) return "ARCHIVE";
+    const parsed = parseDateParts(dateStr, dateOrder);
+    if (parsed && Number.isFinite(parsed.ts)) {
+      const d = new Date(parsed.ts);
+      const months = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+      return `${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    }
+    return "RECENT";
+  }
+
+  function collectChatGalleryMedia(chat) {
+    if (!chat) return [];
+    const items = [];
+    const seenFiles = new Set();
+    const dateOrder = detectDateOrder(chat.messages.map((m) => m.date).filter(Boolean));
+
+    for (let i = 0; i < chat.messages.length; i++) {
+      const m = chat.messages[i];
+      if (m.system) continue;
+      const monthLabel = getMonthGroupLabel(m.date, dateOrder);
+      const attName = extractAttachmentName(m.body);
+
+      if (attName) {
+        const media = findMedia(chat, attName);
+        const fileName = media ? media.name : attName;
+        const mime = media ? media.mime : guessMime(fileName);
+        const cat = classifyMediaCategory(mime, fileName);
+        const ext = extractFileExt(fileName);
+        const lowerKey = cleanInvisibleChars(fileName).toLowerCase();
+
+        if (media && cat === "images") {
+          seenFiles.add(lowerKey);
+          items.push({
+            id: `${m.id}_${lowerKey}`,
+            msgId: m.id,
+            order: items.length,
+            type: "photo",
+            ext,
+            monthLabel,
+            name: fileName,
+            url: media.url,
+            mime,
+            size: media.size,
+            sender: m.sender || "Unknown",
+            date: m.date || "",
+            time: m.time || "",
+            caption: stripAttachmentMeta(m.body)
+          });
+        } else if (media && cat === "videos") {
+          seenFiles.add(lowerKey);
+          items.push({
+            id: `${m.id}_${lowerKey}`,
+            msgId: m.id,
+            order: items.length,
+            type: "video",
+            ext,
+            monthLabel,
+            name: fileName,
+            url: media.url,
+            mime,
+            size: media.size,
+            sender: m.sender || "Unknown",
+            date: m.date || "",
+            time: m.time || "",
+            caption: stripAttachmentMeta(m.body)
+          });
+        } else if (media && cat === "voiceNotes") {
+          seenFiles.add(lowerKey);
+          items.push({
+            id: `${m.id}_${lowerKey}`,
+            msgId: m.id,
+            order: items.length,
+            type: "voice",
+            ext,
+            monthLabel,
+            name: fileName,
+            url: media.url,
+            mime,
+            size: media.size,
+            sender: m.sender || "Unknown",
+            date: m.date || "",
+            time: m.time || "",
+            caption: stripAttachmentMeta(m.body)
+          });
+        } else if (cat === "documents") {
+          seenFiles.add(lowerKey);
+          items.push({
+            id: `${m.id}_${lowerKey}`,
+            msgId: m.id,
+            order: items.length,
+            type: "doc",
+            ext,
+            monthLabel,
+            name: fileName,
+            url: media ? media.url : null,
+            mime,
+            size: media ? media.size : 0,
+            sender: m.sender || "Unknown",
+            date: m.date || "",
+            time: m.time || "",
+            caption: stripAttachmentMeta(m.body)
+          });
+        }
+      }
+
+      // Extract shared links
+      const urls = extractUrlsFromText(m.body);
+      for (let uIdx = 0; uIdx < urls.length; uIdx++) {
+        const href = urls[uIdx];
+        let domain = href;
+        try { domain = new URL(href).hostname.replace(/^www\./i, ""); } catch { /* keep href */ }
+        const snippet = stripAttachmentMeta(m.body).replace(/\s+/g, " ").trim();
+        items.push({
+          id: `${m.id}_link_${uIdx}`,
+          msgId: m.id,
+          order: items.length,
+          type: "link",
+          ext: "",
+          monthLabel,
+          name: domain,
+          url: href,
+          domain,
+          mime: "text/uri-list",
+          size: 0,
+          sender: m.sender || "Unknown",
+          date: m.date || "",
+          time: m.time || "",
+          caption: snippet
+        });
+      }
+    }
+
+    // Also include unreferenced files in ZIP archive
+    if (chat.mediaMap) {
+      for (const [name, media] of chat.mediaMap.entries()) {
+        const lowerKey = cleanInvisibleChars(name).toLowerCase();
+        if (seenFiles.has(lowerKey)) continue;
+        const cat = classifyMediaCategory(media.mime, media.name);
+        const type = cat === "images" ? "photo" : cat === "videos" ? "video" : cat === "voiceNotes" ? "voice" : "doc";
+        seenFiles.add(lowerKey);
+        items.push({
+          id: `archive_${lowerKey}`,
+          msgId: null,
+          order: items.length,
+          type,
+          ext: extractFileExt(media.name),
+          monthLabel: "ARCHIVE",
+          name: media.name,
+          url: media.url,
+          mime: media.mime,
+          size: media.size,
+          sender: "Archive",
+          date: "",
+          time: "",
+          caption: ""
+        });
+      }
+    }
+    return items;
+  }
+
+  function stopLightboxVideo() {
+    if (!lightboxMediaFrame) return;
+    lightboxMediaFrame.querySelectorAll("video").forEach((v) => {
+      try {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+      } catch {
+        // Ignore media teardown errors
+      }
+    });
+  }
+
+  function populateGalleryExtOptions() {
+    if (!galleryExtSelect) return;
+    const isLinkTab = galleryFilter === "link";
+    if (galleryExtWrap) galleryExtWrap.hidden = isLinkTab;
+    if (isLinkTab) {
+      galleryExtSelect.value = "";
+      return;
+    }
+
+    const pool = galleryAllItems.filter((item) => {
+      if (item.type === "link") return false;
+      if (galleryFilter !== "all" && item.type !== galleryFilter) return false;
+      return Boolean(item.ext);
+    });
+    const counts = new Map();
+    for (const it of pool) {
+      counts.set(it.ext, (counts.get(it.ext) || 0) + 1);
+    }
+    const prevExt = galleryExtSelect.value;
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    galleryExtSelect.innerHTML = `<option value="">All Extensions (${pool.length})</option>` +
+      sorted.map(([ext, cnt]) => `<option value="${escapeHtml(ext)}">${escapeHtml(ext.toUpperCase())} (${cnt})</option>`).join("");
+    if (prevExt && counts.has(prevExt)) {
+      galleryExtSelect.value = prevExt;
+    } else {
+      galleryExtSelect.value = "";
+    }
+  }
+
+  function applyGalleryFilters() {
+    const sender = gallerySenderSelect ? gallerySenderSelect.value : "";
+    const ext = (galleryExtSelect && galleryFilter !== "link") ? galleryExtSelect.value : "";
+    const sort = gallerySortSelect ? gallerySortSelect.value : "newest";
+
+    let list = galleryAllItems.filter((item) => {
+      if (galleryFilter === "all") {
+        // Like WhatsApp's "All media", All tab focuses on files (Photos, Videos, Docs, Voice); Links has its dedicated tab
+        if (item.type === "link") return false;
+      } else if (item.type !== galleryFilter) {
+        return false;
+      }
+      if (sender && item.sender !== sender) return false;
+      if (ext && item.ext !== ext) return false;
+      return true;
+    });
+    list = sort === "newest" ? [...list].reverse() : [...list];
+    galleryFilteredItems = list;
+    galleryVisualItems = list.filter((i) => (i.type === "photo" || i.type === "video") && i.url);
+  }
+
+  function updateGalleryFilterButtons() {
+    const photos = galleryAllItems.filter((i) => i.type === "photo").length;
+    const videos = galleryAllItems.filter((i) => i.type === "video").length;
+    const docs = galleryAllItems.filter((i) => i.type === "doc").length;
+    const links = galleryAllItems.filter((i) => i.type === "link").length;
+    const voices = galleryAllItems.filter((i) => i.type === "voice").length;
+    const allFilesCount = photos + videos + docs + voices;
+
+    const setTab = (btn, key, count) => {
+      if (!btn) return;
+      const active = galleryFilter === key;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+      const em = btn.querySelector(".gallery-tab-count");
+      if (em) em.textContent = String(count);
+    };
+
+    setTab(galleryFilterAll, "all", allFilesCount);
+    setTab(galleryFilterPhotos, "photo", photos);
+    setTab(galleryFilterVideos, "video", videos);
+    setTab(galleryFilterDocs, "doc", docs);
+    setTab(galleryFilterLinks, "link", links);
+    setTab(galleryFilterVoice, "voice", voices);
+  }
+
+  function createTileDownloadAnchor(item) {
+    const dl = document.createElement("a");
+    dl.className = "gallery-tile-dl";
+    dl.href = item.url;
+    dl.download = item.name;
+    dl.title = `Download ${item.name}`;
+    dl.setAttribute("aria-label", `Download ${item.name}`);
+    dl.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+    dl.onclick = (e) => {
+      e.stopPropagation();
+      showToast(`Downloading ${item.name}`, "success");
+    };
+    return dl;
+  }
+
+  function groupItemsByMonth(items) {
+    const groups = [];
+    const byLabel = new Map();
+    for (const item of items) {
+      const label = item.monthLabel || "RECENT";
+      if (!byLabel.has(label)) {
+        const bucket = { label, items: [] };
+        byLabel.set(label, bucket);
+        groups.push(bucket);
+      }
+      byLabel.get(label).items.push(item);
+    }
+    return groups;
+  }
+
+  function renderGalleryGrid() {
+    closeReactionPicker();
+    closeMessageMenu();
+    stopLightboxVideo();
+    stopGalleryPreviewAudio();
+    resetLightboxTransform();
+    galleryLightboxIdx = -1;
+    galleryLightbox.hidden = true;
+    galleryGridBody.hidden = false;
+    galleryToolbar.hidden = false;
+    galleryBackToGridBtn.hidden = true;
+
+    populateGalleryExtOptions();
+    applyGalleryFilters();
+    updateGalleryFilterButtons();
+
+    if (galleryAllItems.length === 0) {
+      galleryGridBody.innerHTML = `
+        <div class="filter-empty-state">
+          <p>No media, documents, links, or voice notes found in this chat.</p>
+          <span>Export your WhatsApp chat with <strong>Include media</strong> as a <code>.zip</code> file to browse everything here.</span>
+        </div>
+      `;
+      return;
+    }
+
+    if (galleryFilteredItems.length === 0) {
+      galleryGridBody.innerHTML = `
+        <div class="filter-empty-state">
+          <p>No items match your current filter.</p>
+          <span>Try switching tabs, clearing the extension filter, or selecting All Senders.</span>
+        </div>
+      `;
+      return;
+    }
+
+    const chat = chats.find((c) => c.id === activeId);
+    const monthGroups = groupItemsByMonth(galleryFilteredItems);
+    const frag = document.createDocumentFragment();
+    const isListMode = galleryFilter === "doc" || galleryFilter === "link" || galleryFilter === "voice";
+
+    for (const group of monthGroups) {
+      const sec = document.createElement("section");
+      sec.className = "gallery-month-group";
+
+      const title = document.createElement("div");
+      title.className = "gallery-month-title";
+      title.textContent = group.label;
+      sec.appendChild(title);
+
+      if (isListMode) {
+        const listEl = document.createElement("div");
+        listEl.className = "gallery-list";
+
+        for (const item of group.items) {
+          const row = document.createElement("div");
+          row.className = "gallery-list-row";
+
+          if (item.type === "doc") {
+            const meta = getDocTypeMeta(item.name, item.mime);
+            const iconWrap = document.createElement("div");
+            iconWrap.className = "doc-type-icon";
+            iconWrap.innerHTML = createDocTypeSvg(meta);
+            row.appendChild(iconWrap);
+
+            const info = document.createElement("div");
+            info.className = "gallery-list-info";
+            const t = document.createElement("div");
+            t.className = "gallery-list-title";
+            t.textContent = item.name;
+            t.title = item.name;
+            const sub = document.createElement("div");
+            sub.className = "gallery-list-sub";
+            sub.textContent = [
+              item.ext ? item.ext.toUpperCase() : meta.label,
+              item.url ? formatBytes(item.size) : "Not in ZIP",
+              item.sender,
+              item.date
+            ].filter(Boolean).join(" · ");
+            info.appendChild(t);
+            info.appendChild(sub);
+            row.appendChild(info);
+
+            const actions = document.createElement("div");
+            actions.className = "gallery-list-actions";
+            if (item.url && meta.canPreview) {
+              const openBtn = document.createElement("button");
+              openBtn.type = "button";
+              openBtn.className = "btn btn-ghost btn-sm";
+              openBtn.textContent = "Open";
+              openBtn.onclick = () => openModal(`<iframe src="${item.url}" title="${escapeHtml(item.name)}"></iframe>`);
+              actions.appendChild(openBtn);
+            }
+            if (item.url) {
+              const dl = document.createElement("a");
+              dl.className = "btn btn-primary btn-sm";
+              dl.href = item.url;
+              dl.download = item.name;
+              dl.textContent = "Download";
+              dl.onclick = () => showToast(`Downloading ${item.name}`, "success");
+              actions.appendChild(dl);
+            }
+            if (item.msgId) {
+              const jumpBtn = document.createElement("button");
+              jumpBtn.type = "button";
+              jumpBtn.className = "btn btn-ghost btn-sm";
+              jumpBtn.textContent = "Jump";
+              jumpBtn.onclick = () => {
+                closeGalleryModal();
+                jumpToMessage(chat, item.msgId);
+              };
+              actions.appendChild(jumpBtn);
+            }
+            row.appendChild(actions);
+          } else if (item.type === "link") {
+            const iconWrap = document.createElement("div");
+            iconWrap.className = "gallery-link-icon";
+            iconWrap.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
+            row.appendChild(iconWrap);
+
+            const info = document.createElement("div");
+            info.className = "gallery-list-info";
+            const linkA = document.createElement("a");
+            linkA.className = "gallery-list-url";
+            linkA.href = item.url;
+            linkA.target = "_blank";
+            linkA.rel = "noopener noreferrer";
+            linkA.textContent = item.url;
+            linkA.title = item.url;
+            const sub = document.createElement("div");
+            sub.className = "gallery-list-sub";
+            sub.textContent = [item.domain, item.sender, item.date, item.caption].filter(Boolean).join(" · ");
+            info.appendChild(linkA);
+            info.appendChild(sub);
+            row.appendChild(info);
+
+            const actions = document.createElement("div");
+            actions.className = "gallery-list-actions";
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "btn btn-ghost btn-sm";
+            copyBtn.textContent = "Copy";
+            copyBtn.onclick = () => copyTextToClipboard(item.url, "Link copied to clipboard");
+            actions.appendChild(copyBtn);
+
+            if (item.msgId) {
+              const jumpBtn = document.createElement("button");
+              jumpBtn.type = "button";
+              jumpBtn.className = "btn btn-ghost btn-sm";
+              jumpBtn.textContent = "Jump";
+              jumpBtn.onclick = () => {
+                closeGalleryModal();
+                jumpToMessage(chat, item.msgId);
+              };
+              actions.appendChild(jumpBtn);
+            }
+            row.appendChild(actions);
+          } else if (item.type === "voice") {
+            const playBtn = document.createElement("button");
+            playBtn.type = "button";
+            playBtn.className = "gallery-voice-play";
+            playBtn.setAttribute("aria-label", `Play ${item.name}`);
+            playBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+            playBtn.onclick = () => {
+              if (galleryPlayingId === item.id && !galleryPreviewAudio.paused) {
+                stopGalleryPreviewAudio();
+                return;
+              }
+              stopGalleryPreviewAudio();
+              pauseInlineMedia(null);
+              if (!playlistAudio.paused) playlistAudio.pause();
+              galleryPlayingId = item.id;
+              galleryPreviewAudio.src = item.url;
+              playBtn.classList.add("playing");
+              playBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+              const p = galleryPreviewAudio.play();
+              if (p && typeof p.catch === "function") {
+                p.catch(() => {
+                  stopGalleryPreviewAudio();
+                  showToast(`Unable to play "${item.name}" — use Download instead.`, "error");
+                });
+              }
+            };
+            row.appendChild(playBtn);
+
+            const info = document.createElement("div");
+            info.className = "gallery-list-info";
+            const t = document.createElement("div");
+            t.className = "gallery-list-title";
+            t.textContent = item.name;
+            t.title = item.name;
+            const sub = document.createElement("div");
+            sub.className = "gallery-list-sub";
+            sub.textContent = [
+              item.ext ? item.ext.toUpperCase() : "AUDIO",
+              formatBytes(item.size),
+              item.sender,
+              item.date ? `${item.date}${item.time ? " · " + item.time : ""}` : ""
+            ].filter(Boolean).join(" · ");
+            info.appendChild(t);
+            info.appendChild(sub);
+            row.appendChild(info);
+
+            const actions = document.createElement("div");
+            actions.className = "gallery-list-actions";
+            const plBtn = document.createElement("button");
+            plBtn.type = "button";
+            plBtn.className = "btn btn-ghost btn-sm";
+            plBtn.textContent = "Playlist";
+            plBtn.onclick = () => {
+              closeGalleryModal();
+              setSidebarMode("voice");
+              if (window.innerWidth <= 780) sidebar.classList.add("open");
+              const tIdx = voiceTracks.findIndex((vt) => (item.msgId && vt.msgId === item.msgId) || vt.name.toLowerCase() === item.name.toLowerCase());
+              if (tIdx >= 0) playVoiceTrack(tIdx, true);
+            };
+            actions.appendChild(plBtn);
+
+            const dl = document.createElement("a");
+            dl.className = "btn btn-primary btn-sm";
+            dl.href = item.url;
+            dl.download = item.name;
+            dl.textContent = "Download";
+            dl.onclick = () => showToast(`Downloading ${item.name}`, "success");
+            actions.appendChild(dl);
+
+            if (item.msgId) {
+              const jumpBtn = document.createElement("button");
+              jumpBtn.type = "button";
+              jumpBtn.className = "btn btn-ghost btn-sm";
+              jumpBtn.textContent = "Jump";
+              jumpBtn.onclick = () => {
+                closeGalleryModal();
+                jumpToMessage(chat, item.msgId);
+              };
+              actions.appendChild(jumpBtn);
+            }
+            row.appendChild(actions);
+          }
+
+          listEl.appendChild(row);
+        }
+        sec.appendChild(listEl);
+      } else {
+        const grid = document.createElement("div");
+        grid.className = "gallery-grid";
+
+        for (const item of group.items) {
+          if (item.type === "photo" || item.type === "video") {
+            const tile = document.createElement("div");
+            tile.className = "gallery-tile";
+            tile.setAttribute("role", "button");
+            tile.setAttribute("tabindex", "0");
+            tile.setAttribute("aria-label", `Open ${item.type} ${item.name} from ${item.sender}`);
+
+            if (item.type === "photo") {
+              const img = document.createElement("img");
+              img.src = item.url;
+              img.alt = item.name;
+              img.loading = "lazy";
+              img.referrerPolicy = "no-referrer";
+              img.onerror = () => img.replaceWith(createGalleryFallback(item.name));
+              tile.appendChild(img);
+            } else {
+              const vid = document.createElement("video");
+              vid.src = item.url;
+              vid.muted = true;
+              vid.playsInline = true;
+              vid.preload = "metadata";
+              tile.appendChild(vid);
+
+              const badge = document.createElement("span");
+              badge.className = "gallery-video-badge";
+              badge.setAttribute("aria-hidden", "true");
+              badge.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+              tile.appendChild(badge);
+            }
+
+            if (item.ext) {
+              const extTag = document.createElement("span");
+              extTag.className = "gallery-tile-ext";
+              extTag.textContent = item.ext.replace(/^\./, "");
+              tile.appendChild(extTag);
+            }
+            if (item.url) tile.appendChild(createTileDownloadAnchor(item));
+
+            const scrim = document.createElement("div");
+            scrim.className = "gallery-tile-scrim";
+            scrim.innerHTML = `<span class="gallery-tile-sender">${escapeHtml(item.sender)}</span><span class="gallery-tile-date">${escapeHtml(item.date || formatBytes(item.size))}</span>`;
+            tile.appendChild(scrim);
+
+            const openVis = () => {
+              const vIdx = galleryVisualItems.indexOf(item);
+              if (vIdx >= 0) showGalleryLightbox(vIdx);
+            };
+            tile.onclick = openVis;
+            tile.onkeydown = (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openVis();
+              }
+            };
+            grid.appendChild(tile);
+          } else if (item.type === "doc") {
+            const meta = getDocTypeMeta(item.name, item.mime);
+            const tile = document.createElement("div");
+            tile.className = "gallery-doc-tile";
+            tile.setAttribute("role", "button");
+            tile.setAttribute("tabindex", "0");
+            tile.setAttribute("aria-label", `Open document ${item.name}`);
+
+            const nameEl = document.createElement("div");
+            nameEl.className = "gallery-doc-tile-name";
+            nameEl.textContent = item.name;
+            nameEl.title = item.name;
+            tile.appendChild(nameEl);
+
+            if (item.url) tile.appendChild(createTileDownloadAnchor(item));
+
+            const foot = document.createElement("div");
+            foot.className = "gallery-doc-tile-foot";
+            const badgeWrap = document.createElement("div");
+            badgeWrap.className = "doc-type-icon";
+            badgeWrap.innerHTML = createDocTypeSvg(meta);
+            const metaTxt = document.createElement("div");
+            metaTxt.className = "gallery-doc-tile-meta";
+            metaTxt.textContent = item.url ? `${formatBytes(item.size)} · ${item.date || item.sender}` : `Not in ZIP · ${item.date || item.sender}`;
+            foot.appendChild(badgeWrap);
+            foot.appendChild(metaTxt);
+            tile.appendChild(foot);
+
+            const openDoc = () => {
+              if (item.url && meta.canPreview) {
+                openModal(`<iframe src="${item.url}" title="${escapeHtml(item.name)}"></iframe>`);
+              } else if (item.msgId) {
+                closeGalleryModal();
+                jumpToMessage(chat, item.msgId);
+              }
+            };
+            tile.onclick = openDoc;
+            tile.onkeydown = (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openDoc();
+              }
+            };
+            grid.appendChild(tile);
+          } else if (item.type === "voice") {
+            const tile = document.createElement("div");
+            tile.className = "gallery-doc-tile";
+            tile.setAttribute("role", "button");
+            tile.setAttribute("tabindex", "0");
+            tile.setAttribute("aria-label", `Play voice note ${item.name}`);
+
+            const nameEl = document.createElement("div");
+            nameEl.className = "gallery-doc-tile-name";
+            nameEl.textContent = item.name;
+            nameEl.title = item.name;
+            tile.appendChild(nameEl);
+
+            if (item.url) tile.appendChild(createTileDownloadAnchor(item));
+
+            const foot = document.createElement("div");
+            foot.className = "gallery-doc-tile-foot";
+            const micBadge = document.createElement("div");
+            micBadge.className = "gallery-link-icon";
+            micBadge.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
+            const metaTxt = document.createElement("div");
+            metaTxt.className = "gallery-doc-tile-meta";
+            metaTxt.textContent = `${(item.ext || ".audio").toUpperCase()} · ${formatBytes(item.size)}`;
+            foot.appendChild(micBadge);
+            foot.appendChild(metaTxt);
+            tile.appendChild(foot);
+
+            const openVoice = () => {
+              closeGalleryModal();
+              setSidebarMode("voice");
+              if (window.innerWidth <= 780) sidebar.classList.add("open");
+              const tIdx = voiceTracks.findIndex((vt) => (item.msgId && vt.msgId === item.msgId) || vt.name.toLowerCase() === item.name.toLowerCase());
+              if (tIdx >= 0) playVoiceTrack(tIdx, true);
+            };
+            tile.onclick = openVoice;
+            tile.onkeydown = (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openVoice();
+              }
+            };
+            grid.appendChild(tile);
+          }
+        }
+        sec.appendChild(grid);
+      }
+
+      frag.appendChild(sec);
+    }
+
+    galleryGridBody.innerHTML = "";
+    galleryGridBody.appendChild(frag);
+  }
+
+  function createGalleryFallback(filename) {
+    const fb = document.createElement("div");
+    fb.className = "gallery-tile-fallback";
+    fb.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span>${escapeHtml(filename)}</span>`;
+    return fb;
+  }
+
+  // WhatsApp Web Media Viewer Transform State (Zoom, Rotate, Drag-to-Pan)
+  let lbZoom = 1;
+  let lbRotate = 0;
+  let lbPanX = 0;
+  let lbPanY = 0;
+  let lbDragging = false;
+  let lbDragStartX = 0;
+  let lbDragStartY = 0;
+  let lbOriginX = 0;
+  let lbOriginY = 0;
+
+  function applyLightboxTransform() {
+    const img = lightboxMediaFrame ? lightboxMediaFrame.querySelector("img") : null;
+    if (img) {
+      img.style.transform = `translate3d(${lbPanX}px, ${lbPanY}px, 0) scale(${lbZoom}) rotate(${lbRotate}deg)`;
+    }
+    if (lightboxZoomResetBtn) {
+      lightboxZoomResetBtn.textContent = `${Math.round(lbZoom * 100)}%`;
+    }
+    if (lightboxZoomOutBtn) lightboxZoomOutBtn.disabled = lbZoom <= 1;
+    if (lightboxZoomInBtn) lightboxZoomInBtn.disabled = lbZoom >= 4;
+    if (lightboxStage) {
+      lightboxStage.classList.toggle("zoomed", lbZoom > 1);
+      lightboxStage.classList.toggle("dragging", lbDragging);
+    }
+  }
+
+  function resetLightboxTransform() {
+    lbZoom = 1;
+    lbRotate = 0;
+    lbPanX = 0;
+    lbPanY = 0;
+    lbDragging = false;
+    applyLightboxTransform();
+  }
+
+  function syncLightboxReactBtn(chat, msg) {
+    if (!lightboxReactBtn) return;
+    const actor = (chat && chat.me) || "You";
+    const mine = Boolean(msg && (msg.reactions || []).some((r) => r.sender === actor));
+    lightboxReactBtn.classList.toggle("active", mine);
+    lightboxReactBtn.setAttribute("aria-pressed", String(mine));
+  }
+
+  function clampLightboxPan() {
+    if (lbZoom <= 1) {
+      lbPanX = 0;
+      lbPanY = 0;
+      return;
+    }
+    const maxX = Math.max(220, Math.round(((lightboxStage && lightboxStage.clientWidth) || 800) * (lbZoom - 1) * 0.6));
+    const maxY = Math.max(180, Math.round(((lightboxStage && lightboxStage.clientHeight) || 500) * (lbZoom - 1) * 0.6));
+    lbPanX = Math.max(-maxX, Math.min(maxX, lbPanX));
+    lbPanY = Math.max(-maxY, Math.min(maxY, lbPanY));
+  }
+
+  function setLightboxZoom(nextZoom) {
+    const item = galleryVisualItems[galleryLightboxIdx];
+    if (!item || item.type !== "photo") return;
+    const clamped = Math.max(1, Math.min(4, Math.round(nextZoom * 100) / 100));
+    lbZoom = clamped;
+    if (lbZoom <= 1) {
+      lbPanX = 0;
+      lbPanY = 0;
+      lbDragging = false;
+    } else {
+      clampLightboxPan();
+    }
+    applyLightboxTransform();
+  }
+
+  function rotateLightboxImage() {
+    const item = galleryVisualItems[galleryLightboxIdx];
+    if (!item || item.type !== "photo") return;
+    lbRotate = (lbRotate + 90) % 360;
+    applyLightboxTransform();
+  }
+
+  function showGalleryLightbox(idx) {
+    if (!galleryVisualItems.length) return;
+    closeReactionPicker();
+    closeMessageMenu();
+    stopLightboxVideo();
+    stopGalleryPreviewAudio();
+    resetLightboxTransform();
+    galleryLightboxIdx = Math.max(0, Math.min(galleryVisualItems.length - 1, idx));
+    const item = galleryVisualItems[galleryLightboxIdx];
+    const chat = chats.find((c) => c.id === activeId);
+    const linkedMsg = (chat && item.msgId) ? chat.messages.find((m) => m.id === item.msgId) : null;
+
+    galleryGridBody.hidden = true;
+    galleryToolbar.hidden = true;
+    galleryLightbox.hidden = false;
+    galleryBackToGridBtn.hidden = false;
+
+    if (lightboxAvatar) {
+      lightboxAvatar.textContent = (item.sender || "?").trim().charAt(0).toUpperCase() || "?";
+      lightboxAvatar.style.background = senderColor(item.sender || "Media");
+    }
+    if (lightboxSenderName) lightboxSenderName.textContent = item.sender || "Media";
+    if (lightboxTimestamp) {
+      lightboxTimestamp.textContent = item.date
+        ? `${item.date}${item.time ? " at " + item.time : ""}`
+        : formatBytes(item.size);
+    }
+    if (lightboxZoomGroup) {
+      lightboxZoomGroup.hidden = item.type !== "photo";
+    }
+
+    lightboxMediaFrame.innerHTML = "";
+    if (item.type === "photo") {
+      const img = document.createElement("img");
+      img.src = item.url;
+      img.alt = item.name;
+      img.draggable = false;
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => img.replaceWith(createGalleryFallback(item.name));
+      img.ondblclick = (e) => {
+        e.preventDefault();
+        setLightboxZoom(lbZoom > 1 ? 1 : 2);
+      };
+      lightboxMediaFrame.appendChild(img);
+      applyLightboxTransform();
+    } else {
+      const vid = document.createElement("video");
+      vid.src = item.url;
+      vid.controls = true;
+      vid.playsInline = true;
+      vid.preload = "metadata";
+      lightboxMediaFrame.appendChild(vid);
+    }
+
+    lightboxPrevBtn.disabled = galleryLightboxIdx <= 0;
+    lightboxNextBtn.disabled = galleryLightboxIdx >= galleryVisualItems.length - 1;
+
+    lightboxFileName.textContent = item.name;
+    const metaParts = [
+      `${galleryLightboxIdx + 1} of ${galleryVisualItems.length}`,
+      item.sender,
+      item.date ? `${item.date}${item.time ? " · " + item.time : ""}` : "",
+      formatBytes(item.size)
+    ].filter(Boolean);
+    lightboxMetaDetails.textContent = metaParts.join(" · ");
+
+    if (item.caption) {
+      lightboxCaption.textContent = item.caption;
+      lightboxCaption.hidden = false;
+    } else {
+      lightboxCaption.hidden = true;
+    }
+
+    lightboxDownloadBtn.href = item.url;
+    lightboxDownloadBtn.download = item.name;
+
+    if (linkedMsg) {
+      if (lightboxReactBtn) {
+        lightboxReactBtn.hidden = false;
+        syncLightboxReactBtn(chat, linkedMsg);
+        lightboxReactBtn.onclick = (e) => {
+          e.stopPropagation();
+          const rowEl = messagesEl.querySelector(`.row[data-msg-id="${CSS.escape(linkedMsg.id)}"]`);
+          openReactionPicker(chat, linkedMsg, rowEl, lightboxReactBtn);
+        };
+      }
+      if (lightboxStarBtn) {
+        lightboxStarBtn.hidden = false;
+        syncLightboxStarBtn(linkedMsg);
+        lightboxStarBtn.onclick = (e) => {
+          e.stopPropagation();
+          toggleMessageStar(chat, linkedMsg, null);
+        };
+      }
+      lightboxJumpMsgBtn.hidden = false;
+      lightboxJumpMsgBtn.onclick = () => {
+        closeGalleryModal();
+        jumpToMessage(chat, item.msgId);
+      };
+    } else {
+      if (lightboxReactBtn) lightboxReactBtn.hidden = true;
+      if (lightboxStarBtn) lightboxStarBtn.hidden = true;
+      lightboxJumpMsgBtn.hidden = true;
+    }
+
+    // Filmstrip thumbnails (photos & videos only)
+    lightboxFilmstrip.innerHTML = "";
+    galleryVisualItems.forEach((fItem, fIdx) => {
+      const thumb = document.createElement("button");
+      thumb.type = "button";
+      thumb.className = "filmstrip-thumb" + (fIdx === galleryLightboxIdx ? " active" : "");
+      thumb.setAttribute("aria-label", `View ${fItem.name}`);
+      if (fItem.type === "photo") {
+        const tImg = document.createElement("img");
+        tImg.src = fItem.url;
+        tImg.alt = "";
+        tImg.loading = "lazy";
+        thumb.appendChild(tImg);
+      } else {
+        const tVid = document.createElement("video");
+        tVid.src = fItem.url;
+        tVid.muted = true;
+        tVid.preload = "metadata";
+        thumb.appendChild(tVid);
+      }
+      thumb.onclick = () => showGalleryLightbox(fIdx);
+      lightboxFilmstrip.appendChild(thumb);
+    });
+    const activeThumb = lightboxFilmstrip.querySelector(".filmstrip-thumb.active");
+    if (activeThumb && typeof activeThumb.scrollIntoView === "function") {
+      activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    }
+  }
+
+  function refreshGalleryForChat(chat) {
+    if (!chat) return;
+    galleryAllItems = collectChatGalleryMedia(chat);
+    const photos = galleryAllItems.filter((i) => i.type === "photo").length;
+    const videos = galleryAllItems.filter((i) => i.type === "video").length;
+    const docs = galleryAllItems.filter((i) => i.type === "doc").length;
+    const links = galleryAllItems.filter((i) => i.type === "link").length;
+    const voices = galleryAllItems.filter((i) => i.type === "voice").length;
+    const totalSize = galleryAllItems.reduce((sum, i) => sum + (i.size || 0), 0);
+
+    galleryModalTitle.textContent = `All Media — ${chat.name}`;
+    const summaryParts = [
+      photos ? `${formatNum(photos)} ${photos === 1 ? "photo" : "photos"}` : "",
+      videos ? `${formatNum(videos)} ${videos === 1 ? "video" : "videos"}` : "",
+      docs ? `${formatNum(docs)} ${docs === 1 ? "doc" : "docs"}` : "",
+      links ? `${formatNum(links)} ${links === 1 ? "link" : "links"}` : "",
+      voices ? `${formatNum(voices)} voice` : "",
+      totalSize ? formatBytes(totalSize) : ""
+    ].filter(Boolean);
+    galleryModalSub.textContent = summaryParts.length ? summaryParts.join(" · ") : "No media, docs, links, or voice notes";
+
+    const uniqueSenders = [...new Set(galleryAllItems.map((i) => i.sender))];
+    const prevSender = gallerySenderSelect.value;
+    gallerySenderSelect.innerHTML = `<option value="">All Senders</option>` +
+      uniqueSenders.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    if (uniqueSenders.includes(prevSender)) gallerySenderSelect.value = prevSender;
+
+    renderGalleryGrid();
+  }
+
+  function openGalleryModal(opts = {}) {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    closeReactionPicker();
+    closeMessageMenu();
+    closeStatsModal();
+    closeWordCloudModal();
+
+    galleryOpenedFromChat = Boolean(opts.fromChat);
+    galleryFilter = opts.initialTab || "all";
+    if (galleryExtSelect) galleryExtSelect.value = "";
+    if (gallerySenderSelect) gallerySenderSelect.value = "";
+    if (gallerySortSelect) gallerySortSelect.value = opts.fromChat ? "oldest" : "newest";
+
+    refreshGalleryForChat(chat);
+    galleryModal.classList.add("open");
+    syncBodyScrollLock();
+
+    if (opts.startMediaName || opts.startMsgId) {
+      const targetIdx = galleryVisualItems.findIndex((item) =>
+        (opts.startMsgId && item.msgId === opts.startMsgId) ||
+        (opts.startMediaName && item.name.toLowerCase() === opts.startMediaName.toLowerCase())
+      );
+      if (targetIdx >= 0) {
+        showGalleryLightbox(targetIdx);
+        lightboxNextBtn.focus();
+        return;
+      }
+    }
+    $("galleryClose").focus();
+  }
+
+  function closeGalleryModal() {
+    if (!galleryModal) return;
+    closeReactionPicker();
+    closeMessageMenu();
+    stopLightboxVideo();
+    stopGalleryPreviewAudio();
+    resetLightboxTransform();
+    galleryLightboxIdx = -1;
+    galleryModal.classList.remove("open");
+    syncBodyScrollLock();
+  }
+
+  // =========================================================================
+  // Dedicated Voice Note Player Playlist Sidebar Mode
+  // =========================================================================
+  const VOICE_SPEEDS = [1, 1.25, 1.5, 2];
+  const playlistAudio = new Audio();
+  playlistAudio.preload = "metadata";
+
+  let sidebarMode = "chats";
+  let voiceTracks = [];
+  let voiceCurrentIdx = -1;
+  let isSeekingVoice = false;
+  let voiceSpeed = Number(safeGetStorage("wa_viewer_voice_speed", "1")) || 1;
+  if (!VOICE_SPEEDS.includes(voiceSpeed)) voiceSpeed = 1;
+  let voiceContinuous = safeGetStorage("wa_viewer_voice_continuous", "true") !== "false";
+
+  function pauseInlineMedia(exceptEl) {
+    document.querySelectorAll("#messages audio, #messages video, #galleryModal video").forEach((el) => {
+      if (el !== exceptEl && !el.paused) {
+        try { el.pause(); } catch { /* ignore */ }
+      }
+    });
+  }
+
+  document.addEventListener("play", (e) => {
+    const target = e.target;
+    if (!(target instanceof HTMLMediaElement)) return;
+    pauseInlineMedia(target);
+    if (target !== galleryPreviewAudio) {
+      stopGalleryPreviewAudio();
+    }
+    if (target !== playlistAudio && !playlistAudio.paused) {
+      playlistAudio.pause();
+    }
+  }, true);
+
+  function setSidebarMode(mode) {
+    sidebarMode = mode === "voice" ? "voice" : "chats";
+    const isVoice = sidebarMode === "voice";
+    if (sidebarTabChats) {
+      sidebarTabChats.classList.toggle("active", !isVoice);
+      sidebarTabChats.setAttribute("aria-selected", String(!isVoice));
+    }
+    if (sidebarTabVoice) {
+      sidebarTabVoice.classList.toggle("active", isVoice);
+      sidebarTabVoice.setAttribute("aria-selected", String(isVoice));
+    }
+    if (sidebarChatsView) sidebarChatsView.hidden = isVoice;
+    if (sidebarVoiceView) sidebarVoiceView.hidden = !isVoice;
+  }
+
+  function collectChatVoiceNotes(chat) {
+    if (!chat || !chat.mediaMap) return [];
+    const tracks = [];
+    const seen = new Set();
+
+    for (const m of chat.messages) {
+      if (m.system) continue;
+      const attName = extractAttachmentName(m.body);
+      if (!attName) continue;
+      const media = findMedia(chat, attName);
+      if (!media) continue;
+      if (classifyMediaCategory(media.mime, media.name) !== "voiceNotes") continue;
+
+      const lowerKey = cleanInvisibleChars(media.name).toLowerCase();
+      seen.add(lowerKey);
+      tracks.push({
+        index: tracks.length,
+        msgId: m.id,
+        name: media.name,
+        url: media.url,
+        mime: media.mime,
+        size: media.size,
+        sender: m.sender || "Unknown",
+        date: m.date || "",
+        time: m.time || "",
+        media
+      });
+    }
+
+    for (const [name, media] of chat.mediaMap.entries()) {
+      const lowerKey = cleanInvisibleChars(name).toLowerCase();
+      if (seen.has(lowerKey)) continue;
+      if (classifyMediaCategory(media.mime, name) !== "voiceNotes") continue;
+      seen.add(lowerKey);
+      tracks.push({
+        index: tracks.length,
+        msgId: null,
+        name: media.name,
+        url: media.url,
+        mime: media.mime,
+        size: media.size,
+        sender: "Archive",
+        date: "",
+        time: "",
+        media
+      });
+    }
+
+    return tracks;
+  }
+
+  function syncVoicePlayButtonUI() {
+    if (!voicePlayPauseBtn) return;
+    const playing = !playlistAudio.paused && !playlistAudio.ended && voiceCurrentIdx >= 0;
+    const playIcon = voicePlayPauseBtn.querySelector(".icon-play");
+    const pauseIcon = voicePlayPauseBtn.querySelector(".icon-pause");
+    if (playIcon) playIcon.hidden = playing;
+    if (pauseIcon) pauseIcon.hidden = !playing;
+    voicePlayPauseBtn.setAttribute("aria-label", playing ? "Pause voice note" : "Play voice note");
+
+    voiceTrackList.querySelectorAll(".voice-track").forEach((el, idx) => {
+      const isCurrent = idx === voiceCurrentIdx;
+      el.classList.toggle("active", isCurrent);
+      const idxEl = el.querySelector(".voice-track-idx");
+      if (idxEl) {
+        idxEl.innerHTML = isCurrent && playing
+          ? `<span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>`
+          : String(idx + 1);
+      }
+    });
+  }
+
+  function syncVoiceDeckMeta() {
+    if (voiceSpeedBtn) voiceSpeedBtn.textContent = `${voiceSpeed}×`;
+    if (voiceContinuousBtn) {
+      voiceContinuousBtn.classList.toggle("active", voiceContinuous);
+      voiceContinuousBtn.setAttribute("aria-pressed", String(voiceContinuous));
+    }
+    const track = voiceTracks[voiceCurrentIdx];
+    if (!track) {
+      if (voiceNowSender) voiceNowSender.textContent = "Ready to play";
+      if (voiceNowIndex) voiceNowIndex.textContent = `0 / ${voiceTracks.length}`;
+      if (voiceNowFile) voiceNowFile.textContent = "Select a voice note below";
+      if (voiceTimeCurrent) voiceTimeCurrent.textContent = "0:00";
+      if (voiceTimeTotal) voiceTimeTotal.textContent = "0:00";
+      if (voiceSeek) { voiceSeek.value = "0"; voiceSeek.max = "100"; }
+      return;
+    }
+    if (voiceNowSender) {
+      voiceNowSender.textContent = track.sender;
+      voiceNowSender.style.color = senderColor(track.sender);
+    }
+    if (voiceNowIndex) voiceNowIndex.textContent = `${voiceCurrentIdx + 1} / ${voiceTracks.length}`;
+    if (voiceNowFile) {
+      const when = [track.date, track.time].filter(Boolean).join(" · ");
+      voiceNowFile.textContent = when ? `${when} · ${track.name}` : track.name;
+    }
+  }
+
+  function resetVoicePlayer() {
+    try {
+      playlistAudio.pause();
+      playlistAudio.removeAttribute("src");
+      playlistAudio.load();
+    } catch {
+      // Ignore audio reset errors
+    }
+    voiceCurrentIdx = -1;
+    syncVoiceDeckMeta();
+    syncVoicePlayButtonUI();
+  }
+
+  function playVoiceTrack(idx, autoPlay = true) {
+    if (idx < 0 || idx >= voiceTracks.length) return;
+    const track = voiceTracks[idx];
+    const isSameTrack = idx === voiceCurrentIdx && playlistAudio.src === track.url;
+    voiceCurrentIdx = idx;
+
+    if (!isSameTrack) {
+      playlistAudio.src = track.url;
+      playlistAudio.playbackRate = voiceSpeed;
+      if (voiceSeek) voiceSeek.value = "0";
+      if (voiceTimeCurrent) voiceTimeCurrent.textContent = "0:00";
+      if (voiceTimeTotal) voiceTimeTotal.textContent = track.media.durationSec ? formatDuration(track.media.durationSec) : "0:00";
+    }
+    syncVoiceDeckMeta();
+
+    if (autoPlay) {
+      pauseInlineMedia(null);
+      stopGalleryPreviewAudio();
+      playlistAudio.playbackRate = voiceSpeed;
+      const playPromise = playlistAudio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          syncVoicePlayButtonUI();
+          showToast(`Unable to play "${track.name}" in this browser — use Download instead.`, "error");
+        });
+      }
+    }
+    syncVoicePlayButtonUI();
+
+    const activeRow = voiceTrackList.querySelectorAll(".voice-track")[idx];
+    if (activeRow && typeof activeRow.scrollIntoView === "function") {
+      activeRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  let voiceProbeToken = 0;
+
+  function probeTrackDurations(tracks) {
+    const token = ++voiceProbeToken;
+    const queue = tracks.filter((t) => !t.media.durationSec);
+    if (!queue.length) return;
+    let cursor = 0;
+    const concurrency = Math.min(3, queue.length);
+
+    const runNext = () => {
+      if (token !== voiceProbeToken || cursor >= queue.length) return;
+      const track = queue[cursor++];
+      const probe = new Audio();
+      probe.preload = "metadata";
+      probe.src = track.url;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        try {
+          probe.removeAttribute("src");
+          probe.load();
+        } catch {
+          // Ignore probe teardown errors
+        }
+        runNext();
+      };
+      probe.addEventListener("loadedmetadata", () => {
+        if (token === voiceProbeToken && Number.isFinite(probe.duration) && probe.duration > 0) {
+          track.media.durationSec = probe.duration;
+          const durEl = voiceTrackList.querySelector(`.voice-track[data-track-idx="${track.index}"] .voice-track-dur`);
+          if (durEl) durEl.textContent = formatDuration(probe.duration);
+        }
+        finish();
+      }, { once: true });
+      probe.addEventListener("error", finish, { once: true });
+    };
+
+    for (let i = 0; i < concurrency; i++) runNext();
+  }
+
+  function renderVoicePlaylist(chat) {
+    voiceTracks = chat ? collectChatVoiceNotes(chat) : [];
+    if (sidebarVoiceCount) sidebarVoiceCount.textContent = String(voiceTracks.length);
+
+    if (!chat) {
+      voicePlaylistTitle.textContent = "Voice Notes";
+      voicePlaylistSub.textContent = "Load a chat with audio attachments";
+      voiceDownloadAllBtn.disabled = true;
+      voiceDeck.hidden = true;
+      voiceTrackList.innerHTML = `
+        <div class="voice-empty">
+          <strong>No active chat</strong>
+          <span>Open a WhatsApp backup or load the Sample Chat to play voice notes continuously.</span>
+        </div>
+      `;
+      return;
+    }
+
+    const totalSize = voiceTracks.reduce((sum, t) => sum + (t.size || 0), 0);
+    voicePlaylistTitle.textContent = chat.name;
+    voicePlaylistSub.textContent = voiceTracks.length
+      ? `${formatNum(voiceTracks.length)} ${voiceTracks.length === 1 ? "voice note" : "voice notes"} · ${formatBytes(totalSize)}`
+      : "No OPUS / audio voice notes in archive";
+    voiceDownloadAllBtn.disabled = voiceTracks.length === 0;
+
+    if (voiceTracks.length === 0) {
+      voiceDeck.hidden = true;
+      voiceTrackList.innerHTML = `
+        <div class="voice-empty">
+          <strong>No voice notes found</strong>
+          <span>Export your WhatsApp chat with <strong>Include media</strong> as a <code>.zip</code> to listen to OPUS, M4A, MP3, or WAV voice notes in sequence.</span>
+        </div>
+      `;
+      return;
+    }
+
+    voiceDeck.hidden = false;
+    if (voiceCurrentIdx >= voiceTracks.length) voiceCurrentIdx = -1;
+    syncVoiceDeckMeta();
+
+    const frag = document.createDocumentFragment();
+    voiceTracks.forEach((track, idx) => {
+      const row = document.createElement("div");
+      row.className = "voice-track" + (idx === voiceCurrentIdx ? " active" : "");
+      row.dataset.trackIdx = String(idx);
+      row.setAttribute("role", "button");
+      row.setAttribute("tabindex", "0");
+      row.setAttribute("aria-label", `Play voice note ${idx + 1} from ${track.sender}`);
+
+      const subText = [track.date, track.time, formatBytes(track.size)].filter(Boolean).join(" · ");
+      const durText = track.media.durationSec ? formatDuration(track.media.durationSec) : "—";
+
+      row.innerHTML = `
+        <span class="voice-track-idx">${idx + 1}</span>
+        <div class="voice-track-main">
+          <div class="voice-track-top">
+            <span class="voice-track-sender" style="color:${senderColor(track.sender)}">${escapeHtml(track.sender)}</span>
+            <span class="voice-track-dur">${durText}</span>
+          </div>
+          <span class="voice-track-sub" title="${escapeHtml(track.name)}">${escapeHtml(subText || track.name)}</span>
+        </div>
+        <div class="voice-track-actions">
+          ${track.msgId ? `<button class="voice-track-action voice-jump-btn" type="button" title="Jump to message in chat" aria-label="Jump to message in chat"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>` : ""}
+          <a class="voice-track-action" href="${track.url}" download="${escapeHtml(track.name)}" title="Download ${escapeHtml(track.name)}" aria-label="Download ${escapeHtml(track.name)}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></a>
+        </div>
+      `;
+
+      const toggleThisTrack = () => {
+        if (voiceCurrentIdx === idx && !playlistAudio.paused) {
+          playlistAudio.pause();
+        } else {
+          playVoiceTrack(idx, true);
+        }
+      };
+
+      row.onclick = toggleThisTrack;
+      row.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleThisTrack();
+        }
+      };
+
+      const jumpBtn = row.querySelector(".voice-jump-btn");
+      if (jumpBtn) {
+        jumpBtn.onclick = (e) => {
+          e.stopPropagation();
+          jumpToMessage(chat, track.msgId);
+        };
+      }
+      const dlLink = row.querySelector("a.voice-track-action");
+      if (dlLink) {
+        dlLink.onclick = (e) => e.stopPropagation();
+      }
+
+      frag.appendChild(row);
+    });
+
+    voiceTrackList.innerHTML = "";
+    voiceTrackList.appendChild(frag);
+    syncVoicePlayButtonUI();
+    probeTrackDurations(voiceTracks);
+  }
+
+  async function downloadAllVoiceNotes() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat || voiceTracks.length === 0) return;
+
+    if (voiceTracks.length === 1) {
+      const a = document.createElement("a");
+      a.href = voiceTracks[0].url;
+      a.download = voiceTracks[0].name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`Downloading ${voiceTracks[0].name}`, "success");
+      return;
+    }
+
+    const labelEl = voiceDownloadAllBtn.querySelector("span");
+    const prevLabel = labelEl ? labelEl.textContent : "All";
+    voiceDownloadAllBtn.disabled = true;
+    if (labelEl) labelEl.textContent = "Zipping…";
+
+    try {
+      const entries = [];
+      for (const track of voiceTracks) {
+        const res = await fetch(track.url);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        entries.push({ name: track.name, bytes });
+      }
+      const zipBlob = buildStoreZip(entries);
+      const zipUrl = URL.createObjectURL(zipBlob);
+      const safeChat = (chat.name || "whatsapp-chat")
+        .replace(/[^a-z0-9_\-]+/gi, "-")
+        .replace(/^-+|-+$/g, "")
+        .toLowerCase() || "whatsapp-chat";
+      const fileName = `${safeChat}-voice-notes.zip`;
+
+      const a = document.createElement("a");
+      a.href = zipUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(zipUrl), 2500);
+      showToast(`Downloaded ${fileName} (${entries.length} voice notes)`, "success");
+    } catch (err) {
+      showToast(`Voice notes download failed: ${err.message || "Unexpected error"}`, "error");
+    } finally {
+      voiceDownloadAllBtn.disabled = voiceTracks.length === 0;
+      if (labelEl) labelEl.textContent = prevLabel;
+    }
+  }
+
+  playlistAudio.addEventListener("loadedmetadata", () => {
+    playlistAudio.playbackRate = voiceSpeed;
+    if (Number.isFinite(playlistAudio.duration)) {
+      if (voiceSeek) voiceSeek.max = String(playlistAudio.duration);
+      if (voiceTimeTotal) voiceTimeTotal.textContent = formatDuration(playlistAudio.duration);
+    }
+  });
+  playlistAudio.addEventListener("timeupdate", () => {
+    if (isSeekingVoice) return;
+    if (voiceTimeCurrent) voiceTimeCurrent.textContent = formatDuration(playlistAudio.currentTime);
+    if (voiceSeek && Number.isFinite(playlistAudio.duration) && playlistAudio.duration > 0) {
+      voiceSeek.max = String(playlistAudio.duration);
+      voiceSeek.value = String(playlistAudio.currentTime);
+    }
+  });
+  playlistAudio.addEventListener("play", syncVoicePlayButtonUI);
+  playlistAudio.addEventListener("pause", syncVoicePlayButtonUI);
+  playlistAudio.addEventListener("ended", () => {
+    if (voiceContinuous && voiceCurrentIdx + 1 < voiceTracks.length) {
+      playVoiceTrack(voiceCurrentIdx + 1, true);
+    } else {
+      syncVoicePlayButtonUI();
+    }
+  });
+  playlistAudio.addEventListener("error", () => {
+    const track = voiceTracks[voiceCurrentIdx];
+    syncVoicePlayButtonUI();
+    if (track) {
+      showToast(`Could not play "${track.name}" in this browser — use Download to open locally.`, "error");
+    }
+  });
+
+  if (voiceSeek) {
+    voiceSeek.addEventListener("input", () => {
+      isSeekingVoice = true;
+      if (voiceTimeCurrent) voiceTimeCurrent.textContent = formatDuration(Number(voiceSeek.value));
+    });
+    voiceSeek.addEventListener("change", () => {
+      if (Number.isFinite(playlistAudio.duration)) {
+        playlistAudio.currentTime = Number(voiceSeek.value);
+      }
+      isSeekingVoice = false;
+    });
+  }
+  if (voicePlayPauseBtn) {
+    voicePlayPauseBtn.onclick = () => {
+      if (!voiceTracks.length) return;
+      if (voiceCurrentIdx < 0) {
+        playVoiceTrack(0, true);
+      } else if (playlistAudio.paused || playlistAudio.ended) {
+        if (playlistAudio.ended) playlistAudio.currentTime = 0;
+        pauseInlineMedia(null);
+        playlistAudio.playbackRate = voiceSpeed;
+        playlistAudio.play().catch(() => syncVoicePlayButtonUI());
+      } else {
+        playlistAudio.pause();
+      }
+    };
+  }
+  if (voicePrevBtn) {
+    voicePrevBtn.onclick = () => {
+      if (!voiceTracks.length) return;
+      if (playlistAudio.currentTime > 3) {
+        playlistAudio.currentTime = 0;
+      } else {
+        playVoiceTrack(voiceCurrentIdx > 0 ? voiceCurrentIdx - 1 : voiceTracks.length - 1, true);
+      }
+    };
+  }
+  if (voiceNextBtn) {
+    voiceNextBtn.onclick = () => {
+      if (!voiceTracks.length) return;
+      playVoiceTrack(voiceCurrentIdx + 1 < voiceTracks.length ? voiceCurrentIdx + 1 : 0, true);
+    };
+  }
+  if (voiceSpeedBtn) {
+    voiceSpeedBtn.onclick = () => {
+      const nextIdx = (VOICE_SPEEDS.indexOf(voiceSpeed) + 1) % VOICE_SPEEDS.length;
+      voiceSpeed = VOICE_SPEEDS[nextIdx];
+      safeSetStorage("wa_viewer_voice_speed", String(voiceSpeed));
+      playlistAudio.playbackRate = voiceSpeed;
+      syncVoiceDeckMeta();
+    };
+  }
+  if (voiceContinuousBtn) {
+    voiceContinuousBtn.onclick = () => {
+      voiceContinuous = !voiceContinuous;
+      safeSetStorage("wa_viewer_voice_continuous", String(voiceContinuous));
+      syncVoiceDeckMeta();
+    };
+  }
+  if (voiceDownloadAllBtn) voiceDownloadAllBtn.onclick = downloadAllVoiceNotes;
+  if (sidebarTabChats) sidebarTabChats.onclick = () => setSidebarMode("chats");
+  if (sidebarTabVoice) sidebarTabVoice.onclick = () => setSidebarMode("voice");
+  syncVoiceDeckMeta();
+  renderVoicePlaylist(null);
 
   function openModal(html) {
     modalBody.innerHTML = html;
     modal.classList.add("open");
+    syncBodyScrollLock();
   }
-  $("modalClose").onclick = () => { modal.classList.remove("open"); modalBody.innerHTML = ""; };
+  $("modalClose").onclick = () => {
+    modal.classList.remove("open");
+    modalBody.innerHTML = "";
+    syncBodyScrollLock();
+  };
   modal.onclick = (e) => { if (e.target === modal) $("modalClose").click(); };
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("modalClose").click(); });
+
+  $("statsBtn").onclick = openStatsModal;
+  $("sidebarStatsBtn").onclick = openStatsModal;
+  $("statsModalClose").onclick = closeStatsModal;
+  $("statsExportPdfBtn").onclick = (e) => exportStatsPdf(chats.find((c) => c.id === activeId), e.currentTarget);
+  $("statsExportCsvBtn").onclick = () => exportStatsCsv(chats.find((c) => c.id === activeId));
+  $("statsExportJsonBtn").onclick = () => exportChatJson(chats.find((c) => c.id === activeId));
+  $("statsExportTxtBtn").onclick = () => exportChatTxt(chats.find((c) => c.id === activeId));
+  statsModal.onclick = (e) => { if (e.target === statsModal) closeStatsModal(); };
+
+  $("galleryBtn").onclick = () => openGalleryModal({ fromChat: false });
+  $("sidebarGalleryBtn").onclick = () => openGalleryModal({ fromChat: false });
+  $("galleryClose").onclick = closeGalleryModal;
+  galleryModal.onclick = (e) => { if (e.target === galleryModal) closeGalleryModal(); };
+  galleryBackToGridBtn.onclick = () => {
+    galleryOpenedFromChat = false;
+    renderGalleryGrid();
+  };
+  [galleryFilterAll, galleryFilterPhotos, galleryFilterVideos, galleryFilterDocs, galleryFilterLinks, galleryFilterVoice].forEach((btn) => {
+    if (!btn) return;
+    btn.onclick = () => {
+      galleryFilter = btn.dataset.filter || "all";
+      renderGalleryGrid();
+    };
+  });
+  if (galleryExtSelect) galleryExtSelect.onchange = renderGalleryGrid;
+  gallerySenderSelect.onchange = renderGalleryGrid;
+  gallerySortSelect.onchange = renderGalleryGrid;
+  lightboxPrevBtn.onclick = () => { if (galleryLightboxIdx > 0) showGalleryLightbox(galleryLightboxIdx - 1); };
+  lightboxNextBtn.onclick = () => { if (galleryLightboxIdx < galleryVisualItems.length - 1) showGalleryLightbox(galleryLightboxIdx + 1); };
+  if (lightboxZoomInBtn) lightboxZoomInBtn.onclick = () => setLightboxZoom(lbZoom + 0.5);
+  if (lightboxZoomOutBtn) lightboxZoomOutBtn.onclick = () => setLightboxZoom(lbZoom - 0.5);
+  if (lightboxZoomResetBtn) lightboxZoomResetBtn.onclick = () => resetLightboxTransform();
+  if (lightboxRotateBtn) lightboxRotateBtn.onclick = () => rotateLightboxImage();
+
+  if (lightboxStage) {
+    lightboxStage.addEventListener("wheel", (e) => {
+      const item = galleryVisualItems[galleryLightboxIdx];
+      if (!item || item.type !== "photo") return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.25 : -0.25;
+      setLightboxZoom(lbZoom + delta);
+    }, { passive: false });
+
+    lightboxStage.addEventListener("pointerdown", (e) => {
+      if (lbZoom <= 1 || e.button !== 0) return;
+      if (e.target.closest("button")) return;
+      e.preventDefault();
+      lbDragging = true;
+      lbDragStartX = e.clientX;
+      lbDragStartY = e.clientY;
+      lbOriginX = lbPanX;
+      lbOriginY = lbPanY;
+      if (typeof lightboxStage.setPointerCapture === "function") {
+        try { lightboxStage.setPointerCapture(e.pointerId); } catch {}
+      }
+      applyLightboxTransform();
+    });
+
+    lightboxStage.addEventListener("pointermove", (e) => {
+      if (!lbDragging) return;
+      lbPanX = lbOriginX + (e.clientX - lbDragStartX);
+      lbPanY = lbOriginY + (e.clientY - lbDragStartY);
+      clampLightboxPan();
+      applyLightboxTransform();
+    });
+
+    const endDrag = () => {
+      if (!lbDragging) return;
+      lbDragging = false;
+      applyLightboxTransform();
+    };
+    lightboxStage.addEventListener("pointerup", endDrag);
+    lightboxStage.addEventListener("pointercancel", endDrag);
+  }
+
+  $("voiceNotesBtn").onclick = () => {
+    setSidebarMode("voice");
+    if (window.innerWidth <= 780) sidebar.classList.add("open");
+  };
+
+  if (starredFilterBtn) {
+    starredFilterBtn.onclick = () => {
+      const c = chats.find((x) => x.id === activeId);
+      if (!c) return;
+      filterSelect.value = filterSelect.value === "starred" ? "all" : "starred";
+      renderMessages(c);
+    };
+  }
+
+  if (jumpLatestBtn) {
+    jumpLatestBtn.onclick = () => scrollToLatest(true);
+  }
+  messagesEl.addEventListener("scroll", updateJumpLatestVisibility, { passive: true });
+  window.addEventListener("resize", updateJumpLatestVisibility, { passive: true });
+
+  $("wordCloudBtn").onclick = openWordCloudModal;
+  $("sidebarWordCloudBtn").onclick = openWordCloudModal;
+  $("wordCloudClose").onclick = closeWordCloudModal;
+  wordCloudModal.onclick = (e) => { if (e.target === wordCloudModal) closeWordCloudModal(); };
+  wcParticipantSelect.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderWordCloudModal(c); };
+  wcMinLenSelect.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderWordCloudModal(c); };
+  wcStopWordsCheck.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderWordCloudModal(c); };
+
+  $("exportJsonBtn").onclick = () => exportChatJson(chats.find((c) => c.id === activeId));
+  $("exportTxtBtn").onclick = () => exportChatTxt(chats.find((c) => c.id === activeId));
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    const inEditable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (!chatHeader.hidden) {
+        e.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+      }
+      return;
+    }
+    if (galleryModal && galleryModal.classList.contains("open") && galleryLightboxIdx >= 0 && !inEditable) {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (galleryLightboxIdx > 0) showGalleryLightbox(galleryLightboxIdx - 1);
+        return;
+      }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (galleryLightboxIdx < galleryVisualItems.length - 1) showGalleryLightbox(galleryLightboxIdx + 1);
+        return;
+      }
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        setLightboxZoom(lbZoom + 0.5);
+        return;
+      }
+      if (e.key === "-") {
+        e.preventDefault();
+        setLightboxZoom(lbZoom - 0.5);
+        return;
+      }
+      if (e.key === "0") {
+        e.preventDefault();
+        resetLightboxTransform();
+        return;
+      }
+      if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        rotateLightboxImage();
+        return;
+      }
+    }
+    if (e.key === "Escape") {
+      if (openMsgMenuCleanup) {
+        closeMessageMenu();
+        return;
+      }
+      if (openPickerCleanup) {
+        closeReactionPicker();
+        return;
+      }
+      if (modal.classList.contains("open")) {
+        $("modalClose").click();
+        return;
+      }
+      if (galleryModal && galleryModal.classList.contains("open")) {
+        if (galleryLightboxIdx >= 0 && !galleryOpenedFromChat) {
+          renderGalleryGrid();
+        } else {
+          closeGalleryModal();
+        }
+        return;
+      }
+      if (wordCloudModal.classList.contains("open")) closeWordCloudModal();
+      if (statsModal.classList.contains("open")) closeStatsModal();
+    }
+  });
 
   $("addTopBtn").onclick = () => fileInput.click();
   $("pickMainBtn").onclick = () => fileInput.click();
   $("dropZone").onclick = () => fileInput.click();
-  $("dropZone").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") fileInput.click(); };
+  $("dropZone").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } };
   $("demoBtn").onclick = loadDemoChat;
   $("demoMainBtn").onclick = loadDemoChat;
   $("printBtn").onclick = () => window.print();
   $("menuBtn").onclick = () => sidebar.classList.toggle("open");
 
   fileInput.onchange = (e) => { if (e.target.files.length) handleFiles(e.target.files); fileInput.value = ""; };
-  searchInput.oninput = () => { const c = chats.find(x => x.id === activeId); if (c) renderMessages(c); };
-  filterSelect.onchange = () => { const c = chats.find(x => x.id === activeId); if (c) renderMessages(c); };
+  searchInput.oninput = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };
+  filterSelect.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };
 
-  ["dragover", "dragenter"].forEach(ev => {
-    document.body.addEventListener(ev, (e) => { e.preventDefault(); $("dropZone").classList.add("drag"); });
+  let dragDepth = 0;
+  document.body.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    dragDepth++;
+    $("dropZone").classList.add("drag");
   });
-  ["dragleave", "drop"].forEach(ev => {
-    document.body.addEventListener(ev, (e) => { e.preventDefault(); $("dropZone").classList.remove("drag"); });
+  document.body.addEventListener("dragover", (e) => {
+    e.preventDefault();
+  });
+  document.body.addEventListener("dragleave", (e) => {
+    e.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) $("dropZone").classList.remove("drag");
   });
   document.body.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    $("dropZone").classList.remove("drag");
     if (e.dataTransfer && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
   });
 })();

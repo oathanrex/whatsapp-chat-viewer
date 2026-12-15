@@ -111,18 +111,105 @@
         Buy Me a Coffee
       </a>
       <button class="btn btn-ghost" id="demoBtn" type="button">Sample Chat</button>
-      <button class="btn btn-ghost" id="themeBtn" type="button" aria-label="Toggle light or dark theme">☀ Light</button>
+      <button class="theme-switch" id="themeBtn" type="button" role="switch" aria-checked="true" aria-label="Switch to light theme" title="Switch to light theme">
+        <span class="theme-switch-track" aria-hidden="true">
+          <span class="theme-switch-thumb"></span>
+          <span class="theme-icon theme-icon-sun">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </span>
+          <span class="theme-icon theme-icon-moon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </span>
+        </span>
+        <span class="theme-switch-label" id="themeLabel">Dark</span>
+      </button>
       <button class="btn btn-primary" id="addTopBtn" type="button">+ Open ZIP / TXT</button>
     </nav>
   </header>
 
   <main id="viewer" class="app-shell">
-    <aside class="sidebar" id="sidebar" aria-label="Loaded chats">
-      <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Drop WhatsApp ZIP or TXT files here">
-        <strong>Drop WhatsApp .zip or .txt</strong>
-        <span>Load one or more exported chats</span>
+    <aside class="sidebar" id="sidebar" aria-label="Chats and voice notes">
+      <div class="sidebar-mode-bar" role="tablist" aria-label="Sidebar view">
+        <button class="sidebar-mode-tab active" id="sidebarTabChats" type="button" role="tab" aria-selected="true" aria-controls="sidebarChatsView">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Chats</span>
+          <span class="sidebar-tab-count" id="sidebarChatsCount">0</span>
+        </button>
+        <button class="sidebar-mode-tab" id="sidebarTabVoice" type="button" role="tab" aria-selected="false" aria-controls="sidebarVoiceView">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          <span>Voice Notes</span>
+          <span class="sidebar-tab-count" id="sidebarVoiceCount">0</span>
+        </button>
       </div>
-      <div class="chat-list" id="chatList"></div>
+
+      <div class="sidebar-view" id="sidebarChatsView" role="tabpanel" aria-labelledby="sidebarTabChats">
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Drop WhatsApp ZIP or TXT files here">
+          <strong>Drop WhatsApp .zip or .txt</strong>
+          <span>Load one or more exported chats</span>
+        </div>
+        <div class="chat-list" id="chatList"></div>
+        <div class="sidebar-stats" id="sidebarStats" hidden>
+          <div class="sidebar-stats-head">
+            <span class="sidebar-stats-title">Chat Summary</span>
+            <div class="sidebar-stats-actions">
+              <button class="sidebar-stats-link" id="sidebarGalleryBtn" type="button">Gallery</button>
+              <span class="sep-dot" aria-hidden="true">·</span>
+              <button class="sidebar-stats-link" id="sidebarWordCloudBtn" type="button">Word Cloud</button>
+              <span class="sep-dot" aria-hidden="true">·</span>
+              <button class="sidebar-stats-link" id="sidebarStatsBtn" type="button">Stats</button>
+            </div>
+          </div>
+          <div class="sidebar-stats-grid" id="sidebarStatsBody"></div>
+        </div>
+      </div>
+
+      <div class="sidebar-view sidebar-voice-view" id="sidebarVoiceView" role="tabpanel" aria-labelledby="sidebarTabVoice" hidden>
+        <div class="voice-panel-head">
+          <div class="voice-panel-meta">
+            <strong id="voicePlaylistTitle">Voice Notes</strong>
+            <span id="voicePlaylistSub">Load a chat with audio attachments</span>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="voiceDownloadAllBtn" type="button" title="Download all voice notes from this chat" disabled>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span>All</span>
+          </button>
+        </div>
+
+        <div class="voice-deck" id="voiceDeck" hidden>
+          <div class="voice-now-playing">
+            <div class="voice-now-top">
+              <span class="voice-now-sender" id="voiceNowSender">Ready to play</span>
+              <span class="voice-now-index" id="voiceNowIndex">0 / 0</span>
+            </div>
+            <div class="voice-now-file" id="voiceNowFile">Select a voice note below</div>
+          </div>
+          <div class="voice-scrubber">
+            <span class="voice-time" id="voiceTimeCurrent">0:00</span>
+            <input class="voice-seek" id="voiceSeek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek voice note" />
+            <span class="voice-time" id="voiceTimeTotal">0:00</span>
+          </div>
+          <div class="voice-controls">
+            <div class="voice-transport">
+              <button class="voice-ctrl-btn" id="voicePrevBtn" type="button" aria-label="Previous voice note" title="Previous">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
+              </button>
+              <button class="voice-play-btn" id="voicePlayPauseBtn" type="button" aria-label="Play voice note" title="Play / Pause">
+                <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+              </button>
+              <button class="voice-ctrl-btn" id="voiceNextBtn" type="button" aria-label="Next voice note" title="Next">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
+              </button>
+            </div>
+            <div class="voice-deck-extras">
+              <button class="voice-chip-btn" id="voiceSpeedBtn" type="button" title="Cycle playback speed">1×</button>
+              <button class="voice-chip-btn active" id="voiceContinuousBtn" type="button" aria-pressed="true" title="Automatically play next voice note in sequence">Auto-next</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="voice-track-list" id="voiceTrackList"></div>
+      </div>
     </aside>
 
     <section class="chat-pane" aria-label="Chat conversation">
@@ -132,21 +219,52 @@
           <p id="chatSubtitle">0 messages</p>
         </div>
         <div class="chat-controls">
-          <label class="ctrl-label">
-            Me:
-            <select id="meSelect" aria-label="Select your sender name"></select>
-          </label>
-          <select id="filterSelect" aria-label="Filter messages">
-            <option value="all">All</option>
-            <option value="media">Media &amp; Docs</option>
-            <option value="links">Links</option>
-          </select>
-          <input id="searchInput" type="search" placeholder="Search chat or file…" aria-label="Search messages" />
-          <button class="btn btn-ghost btn-sm" id="printBtn" type="button" title="Print or save as PDF">Export PDF</button>
+          <div class="controls-group">
+            <label class="ctrl-label">
+              Me:
+              <select id="meSelect" aria-label="Select your sender name"></select>
+            </label>
+            <select id="filterSelect" aria-label="Filter messages">
+              <option value="all">All</option>
+              <option value="starred">Starred</option>
+              <option value="media">Media &amp; Docs</option>
+              <option value="links">Links</option>
+              <option value="reactions">With Reactions</option>
+            </select>
+            <input id="searchInput" type="search" placeholder="Search chat… (Ctrl+K)" aria-label="Search messages" />
+          </div>
+          <div class="controls-group">
+            <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="starredFilterBtn" type="button" aria-pressed="false" title="Filter starred messages">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span>Starred</span>
+              <span class="btn-count" id="starredCountBadge" hidden>0</span>
+            </button>
+            <button class="btn btn-ghost btn-sm btn-icon-label" id="galleryBtn" type="button" title="Browse all photos and videos in a visual gallery &amp; lightbox">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              <span>Gallery</span>
+            </button>
+            <button class="btn btn-ghost btn-sm btn-icon-label" id="voiceNotesBtn" type="button" title="Open continuous voice note playlist in sidebar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+              <span>Voice Notes</span>
+            </button>
+            <button class="btn btn-ghost btn-sm btn-toggle active" id="autoScrollToggleBtn" type="button" aria-pressed="true" title="Toggle automatic scroll to latest message when loading chats">Auto-scroll: On</button>
+            <button class="btn btn-ghost btn-sm btn-toggle active" id="reactionsToggleBtn" type="button" aria-pressed="true" title="Show or hide emoji reaction tags">Reactions: On</button>
+            <button class="btn btn-ghost btn-sm" id="statsBtn" type="button" title="View chat summary statistics &amp; activity timeline">Stats</button>
+            <button class="btn btn-ghost btn-sm" id="wordCloudBtn" type="button" title="Visualize most frequently used words">Word Cloud</button>
+            <button class="btn btn-ghost btn-sm" id="exportTxtBtn" type="button" title="Export chat back to standard WhatsApp .txt format">Export TXT</button>
+            <button class="btn btn-ghost btn-sm" id="exportJsonBtn" type="button" title="Export loaded chat as structured JSON">Export JSON</button>
+            <button class="btn btn-ghost btn-sm" id="printBtn" type="button" title="Print or save as PDF">PDF</button>
+          </div>
         </div>
       </div>
 
       <div class="messages" id="messages" hidden></div>
+
+      <button class="jump-latest-btn" id="jumpLatestBtn" type="button" aria-label="Jump to latest message" title="Jump to latest message" hidden>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        <span id="jumpLatestLabel">Latest</span>
+        <span class="jump-unread-badge" id="jumpUnreadBadge" hidden></span>
+      </button>
 
       <div class="empty-state" id="emptyState">
         <div class="empty-card">
@@ -210,6 +328,186 @@
     <div id="modalBody"></div>
   </div>
 
+  <div class="modal stats-overlay" id="statsModal" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
+    <div class="stats-dialog" role="document">
+      <div class="stats-dialog-head">
+        <div>
+          <h2 id="statsModalTitle">Chat Summary Statistics</h2>
+          <p class="stats-dialog-sub" id="statsModalSub"></p>
+        </div>
+        <div class="modal-head-actions">
+          <button class="btn btn-primary btn-sm" id="statsExportPdfBtn" type="button" title="Download PDF report with stats &amp; activity chart">Export PDF</button>
+          <button class="btn btn-ghost btn-sm" id="statsExportCsvBtn" type="button" title="Download statistics &amp; timeline as CSV spreadsheet">Export CSV</button>
+          <button class="btn btn-ghost btn-sm" id="statsExportTxtBtn" type="button" title="Export chat back to standard WhatsApp .txt format">TXT</button>
+          <button class="btn btn-ghost btn-sm" id="statsExportJsonBtn" type="button" title="Export chat &amp; summary as JSON">JSON</button>
+          <button class="btn btn-ghost btn-sm" id="statsModalClose" type="button" aria-label="Close statistics modal">Close</button>
+        </div>
+      </div>
+      <div class="stats-dialog-body" id="statsModalBody"></div>
+    </div>
+  </div>
+
+  <div class="modal stats-overlay" id="wordCloudModal" role="dialog" aria-modal="true" aria-labelledby="wordCloudTitle">
+    <div class="stats-dialog wordcloud-dialog" role="document">
+      <div class="stats-dialog-head">
+        <div>
+          <h2 id="wordCloudTitle">Word Cloud</h2>
+          <p class="stats-dialog-sub" id="wordCloudSub"></p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="wordCloudClose" type="button" aria-label="Close word cloud modal">Close</button>
+      </div>
+      <div class="wordcloud-toolbar">
+        <label class="ctrl-label">
+          Participant:
+          <select id="wcParticipantSelect" aria-label="Filter word cloud by participant"></select>
+        </label>
+        <label class="ctrl-label">
+          Min length:
+          <select id="wcMinLenSelect" aria-label="Minimum word length">
+            <option value="2">2+ chars</option>
+            <option value="3" selected>3+ chars</option>
+            <option value="4">4+ chars</option>
+            <option value="5">5+ chars</option>
+          </select>
+        </label>
+        <label class="wc-check-label">
+          <input type="checkbox" id="wcStopWordsCheck" checked />
+          <span>Hide common stop words</span>
+        </label>
+      </div>
+      <div class="stats-dialog-body" id="wordCloudBody"></div>
+    </div>
+  </div>
+
+  <div class="modal stats-overlay" id="galleryModal" role="dialog" aria-modal="true" aria-labelledby="galleryModalTitle">
+    <div class="stats-dialog gallery-dialog" role="document">
+      <div class="stats-dialog-head">
+        <div>
+          <h2 id="galleryModalTitle">All Media</h2>
+          <p class="stats-dialog-sub" id="galleryModalSub"></p>
+        </div>
+        <div class="modal-head-actions">
+          <button class="btn btn-ghost btn-sm" id="galleryBackToGridBtn" type="button" hidden>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span>All Media</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" id="galleryClose" type="button" aria-label="Close media gallery">Close</button>
+        </div>
+      </div>
+
+      <div class="gallery-toolbar" id="galleryToolbar">
+        <div class="gallery-tabs" role="tablist" aria-label="Filter media category">
+          <button class="gallery-tab active" id="galleryFilterAll" data-filter="all" type="button" role="tab" aria-selected="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span>All</span>
+            <em class="gallery-tab-count">0</em>
+          </button>
+          <button class="gallery-tab" id="galleryFilterPhotos" data-filter="photo" type="button" role="tab" aria-selected="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            <span>Photos</span>
+            <em class="gallery-tab-count">0</em>
+          </button>
+          <button class="gallery-tab" id="galleryFilterVideos" data-filter="video" type="button" role="tab" aria-selected="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            <span>Videos</span>
+            <em class="gallery-tab-count">0</em>
+          </button>
+          <button class="gallery-tab" id="galleryFilterDocs" data-filter="doc" type="button" role="tab" aria-selected="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Docs</span>
+            <em class="gallery-tab-count">0</em>
+          </button>
+          <button class="gallery-tab" id="galleryFilterLinks" data-filter="link" type="button" role="tab" aria-selected="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Links</span>
+            <em class="gallery-tab-count">0</em>
+          </button>
+          <button class="gallery-tab" id="galleryFilterVoice" data-filter="voice" type="button" role="tab" aria-selected="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <span>Voice</span>
+            <em class="gallery-tab-count">0</em>
+          </button>
+        </div>
+        <div class="gallery-toolbar-right">
+          <label class="ctrl-label" id="galleryExtWrap">
+            Ext:
+            <select id="galleryExtSelect" aria-label="Filter gallery by file extension">
+              <option value="">All Extensions</option>
+            </select>
+          </label>
+          <label class="ctrl-label">
+            Sender:
+            <select id="gallerySenderSelect" aria-label="Filter gallery by sender"></select>
+          </label>
+          <select id="gallerySortSelect" aria-label="Sort media order">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="gallery-grid-body" id="galleryGridBody"></div>
+
+      <div class="gallery-lightbox" id="galleryLightbox" hidden>
+        <div class="wa-viewer-bar">
+          <div class="wa-viewer-sender">
+            <span class="wa-viewer-avatar" id="lightboxAvatar" aria-hidden="true">U</span>
+            <div class="wa-viewer-sender-meta">
+              <strong id="lightboxSenderName">Sender</strong>
+              <span id="lightboxTimestamp"></span>
+            </div>
+          </div>
+          <div class="wa-viewer-actions">
+            <div class="wa-viewer-zoom-group" id="lightboxZoomGroup">
+              <button class="wa-viewer-icon-btn" id="lightboxZoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out (-)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></svg>
+              </button>
+              <button class="wa-viewer-zoom-pct" id="lightboxZoomResetBtn" type="button" title="Reset zoom (0)">100%</button>
+              <button class="wa-viewer-icon-btn" id="lightboxZoomInBtn" type="button" aria-label="Zoom in" title="Zoom in (+)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></svg>
+              </button>
+              <button class="wa-viewer-icon-btn" id="lightboxRotateBtn" type="button" aria-label="Rotate 90 degrees" title="Rotate 90° (R)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              </button>
+            </div>
+            <button class="wa-viewer-icon-btn" id="lightboxReactBtn" type="button" aria-label="React to media" title="Add emoji reaction" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
+            </button>
+            <button class="wa-viewer-icon-btn" id="lightboxStarBtn" type="button" aria-label="Star message" aria-pressed="false" title="Star message" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </button>
+            <button class="wa-viewer-icon-btn" id="lightboxJumpMsgBtn" type="button" aria-label="Jump to message in chat" title="Go to message" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </button>
+            <a class="wa-viewer-icon-btn" id="lightboxDownloadBtn" href="#" download aria-label="Download media" title="Download">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="lightbox-stage" id="lightboxStage">
+          <button class="lightbox-nav lightbox-prev" id="lightboxPrevBtn" type="button" aria-label="Previous media item" title="Previous (Left Arrow)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="lightbox-media-frame" id="lightboxMediaFrame"></div>
+          <button class="lightbox-nav lightbox-next" id="lightboxNextBtn" type="button" aria-label="Next media item" title="Next (Right Arrow)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+        <div class="lightbox-meta-bar">
+          <div class="lightbox-meta-info">
+            <strong id="lightboxFileName"></strong>
+            <span id="lightboxMetaDetails"></span>
+            <p class="lightbox-caption" id="lightboxCaption" hidden></p>
+          </div>
+        </div>
+        <div class="lightbox-filmstrip" id="lightboxFilmstrip" aria-label="Media thumbnails"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="dist/timeline-chart.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

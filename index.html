@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WhatsApp Chat Viewer — Offline ZIP &amp; TXT Backup Reader in Browser</title>
+  <meta name="description" content="View exported WhatsApp .zip and .txt chat backups locally in your browser with inline photos, videos, voice notes, and PDFs. 100% offline — zero server uploads." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://oathanrex.github.io/whatsapp-chat-viewer/" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#00a884" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="WhatsApp Chat Viewer — 100% Offline ZIP &amp; TXT Backup Reader" />
+  <meta property="og:description" content="Open exported WhatsApp .zip and .txt backups in a clean WhatsApp-style interface with inline videos, voice notes, images, and PDFs. Private and local." />
+  <meta property="og:url" content="https://oathanrex.github.io/whatsapp-chat-viewer/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="WhatsApp Chat Viewer — Offline Backup Reader" />
+  <meta name="twitter:description" content="Read exported WhatsApp .zip and .txt chats with inline media directly in your browser. Nothing leaves your device." />
+
+  <!-- Clean, honest Schema.org JSON-LD (matches visible page content; no fake ratings) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "WhatsApp Chat Viewer",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any (Web Browser)",
+    "url": "https://oathanrex.github.io/whatsapp-chat-viewer/",
+    "description": "Free, 100% client-side WhatsApp chat backup viewer for exported .zip and .txt files with inline images, videos, voice notes, and documents.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "Offline ZIP and TXT parsing using browser-native DecompressionStream",
+      "Inline preview for photos, MP4 videos, OPUS/M4A voice notes, and PDF documents",
+      "Multi-chat sidebar, live message search, and sender perspective toggle",
+      "Dark and light WhatsApp themes with zero server uploads"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Are my WhatsApp chat backups uploaded to a server?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. All ZIP decompression, text parsing, and media previews run locally inside your browser using client-side JavaScript. Nothing leaves your device."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which WhatsApp export formats are supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Both Android and iOS Export Chat .zip archives (with media) and standalone .txt chat files are supported, including inline JPG/PNG/WebP images, MP4 videos, OPUS/M4A/MP3 audio, and PDF/DOCX documents."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can this open encrypted msgstore.db.crypt14 or crypt15 files?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Encrypted database files require your 64-digit key and a local decryption tool before viewing. Use WhatsApp's built-in Export Chat option to create a .zip or .txt file for instant viewing here."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <button class="icon-btn mobile-only" id="menuBtn" aria-label="Toggle chat list" title="Chats">☰</button>
+      <a class="brand" href="#viewer">
+        <span class="logo-badge" aria-hidden="true">WA</span>
+        <span>WhatsApp Chat Viewer</span>
+      </a>
+      <span class="privacy-pill" title="Zero network uploads — all parsing runs locally in your browser">100% Offline • Private</span>
+    </div>
+    <nav class="top-actions" aria-label="Primary actions">
+      <button class="btn btn-ghost" id="demoBtn" type="button">Try Sample Chat</button>
+      <button class="btn btn-ghost" id="themeBtn" type="button" aria-label="Toggle light or dark theme">☀ Light</button>
+      <button class="btn btn-primary" id="addTopBtn" type="button">+ Open ZIP / TXT</button>
+    </nav>
+  </header>
+
+  <main id="viewer" class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Loaded chats">
+      <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Drop WhatsApp ZIP or TXT files here">
+        <strong>Drop WhatsApp .zip or .txt</strong>
+        <span>Supports multiple chats &amp; inline media</span>
+      </div>
+      <div class="chat-list" id="chatList"></div>
+    </aside>
+
+    <section class="chat-pane" aria-label="Chat conversation">
+      <div class="chat-header" id="chatHeader" hidden>
+        <div class="chat-meta-head">
+          <h2 id="chatTitle">Chat</h2>
+          <p id="chatSubtitle">0 messages</p>
+        </div>
+        <div class="chat-controls">
+          <label class="ctrl-label">
+            Me:
+            <select id="meSelect" aria-label="Select your sender name"></select>
+          </label>
+          <select id="filterSelect" aria-label="Filter messages">
+            <option value="all">All</option>
+            <option value="media">Media &amp; Docs</option>
+            <option value="links">Links</option>
+          </select>
+          <input id="searchInput" type="search" placeholder="Search chat or filename…" aria-label="Search messages" />
+          <button class="btn btn-ghost btn-sm" id="printBtn" type="button" title="Print or save as PDF">Export PDF</button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages" hidden></div>
+
+      <div class="empty-state" id="emptyState">
+        <div class="empty-card">
+          <h1>Read WhatsApp Chat Backups Offline in Your Browser</h1>
+          <p>Drop any exported WhatsApp <strong>.zip</strong> (chat + photos, videos, voice notes &amp; PDFs) or <strong>.txt</strong> file. Everything stays strictly on your device — zero uploads, zero tracking.</p>
+          <div class="empty-cta">
+            <button class="btn btn-primary" id="pickMainBtn" type="button">Select .zip / .txt File</button>
+            <button class="btn btn-ghost" id="demoMainBtn" type="button">Load Sample Chat</button>
+          </div>
+          <ul class="trust-row">
+            <li>✓ Android &amp; iOS Formats</li>
+            <li>✓ Inline Video &amp; OPUS Audio</li>
+            <li>✓ PDF Preview &amp; Search</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Helpful, non-spammy SEO & User Guide Section -->
+  <section class="guide-section" aria-label="User Guide and FAQ">
+    <div class="guide-container">
+      <article class="guide-card">
+        <h2>How to Export &amp; View a WhatsApp Chat</h2>
+        <ol>
+          <li>Open WhatsApp on Android or iPhone and go to the chat you want to view.</li>
+          <li>Tap <strong>Menu (⋮) → More → Export chat</strong> and choose <strong>Include media</strong> to save a <code>.zip</code> file.</li>
+          <li>Click <strong>Open ZIP / TXT</strong> above (or drag and drop the file) to read messages, play videos/voice notes, and open PDFs in a familiar WhatsApp layout.</li>
+        </ol>
+      </article>
+
+      <article class="guide-card">
+        <h2>Frequently Asked Questions</h2>
+        <details open>
+          <summary>Are my WhatsApp chat backups uploaded to a server?</summary>
+          <p>No. ZIP extraction uses your browser's built-in <code>DecompressionStream</code> API and media files are rendered via local <code>Blob</code> URLs. You can even disconnect from the internet after loading the page.</p>
+        </details>
+        <details>
+          <summary>Which formats and attachments work?</summary>
+          <p>Both Android (<code>DD/MM/YYYY, HH:MM - Name: Msg</code>) and iOS (<code>[DD/MM/YYYY, HH:MM:SS] Name: Msg</code>) exports work, with inline JPG/PNG/WebP images, MP4 videos, OPUS/M4A/MP3 audio, and PDF/DOCX downloads.</p>
+        </details>
+        <details>
+          <summary>Can it open encrypted <code>.crypt14</code> or <code>.crypt15</code> databases?</summary>
+          <p>No — encrypted local databases require your 64-digit key and an offline decryption tool first. For instant viewing without root or keys, use WhatsApp's built-in <em>Export chat</em> feature.</p>
+        </details>
+      </article>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <span>© 2026 Oathan Rex • All Rights Reserved • Runs 100% locally in your browser</span>
+  </footer>
+
+  <input type="file" id="fileInput" accept=".zip,.txt" multiple hidden />
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Media preview">
+    <button class="modal-close" id="modalClose" type="button">Close (Esc)</button>
+    <div id="modalBody"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

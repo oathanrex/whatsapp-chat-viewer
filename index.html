@@ -134,6 +134,26 @@
 
   <main id="viewer" class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Chats and voice notes">
+      <div class="mobile-chats-topbar mobile-only" id="mobileChatsTopbar">
+        <div class="mobile-chats-brand">
+          <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect width="64" height="64" rx="16" fill="#00a884"/>
+            <path d="M16 47l3.5-10.2A15.5 15.5 0 1 1 32 47.5a15.3 15.3 0 0 1-7.4-1.9L16 47z" fill="#ffffff"/>
+            <rect x="23" y="25" width="18" height="3.2" rx="1.6" fill="#008069"/>
+            <rect x="23" y="31.5" width="12" height="3.2" rx="1.6" fill="#008069"/>
+          </svg>
+          <span>WhatsApp Viewer</span>
+        </div>
+        <div class="mobile-chats-top-actions">
+          <button class="icon-btn mobile-action-btn" id="mobileSidebarThemeBtn" type="button" aria-label="Switch theme" title="Toggle theme">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </button>
+          <button class="btn btn-primary btn-sm" id="mobileSidebarOpenBtn" type="button">+ Open</button>
+          <button class="icon-btn mobile-action-btn" id="mobileSidebarCloseBtn" type="button" aria-label="Return to chat" title="Return to chat" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
       <div class="sidebar-mode-bar" role="tablist" aria-label="Sidebar view">
         <button class="sidebar-mode-tab active" id="sidebarTabChats" type="button" role="tab" aria-selected="true" aria-controls="sidebarChatsView">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -229,8 +249,12 @@
 
         <div class="voice-track-list" id="voiceTrackList"></div>
       </div>
+      <button class="mobile-chats-fab mobile-only" id="mobileNewChatFab" type="button" aria-label="Open WhatsApp backup file" title="Open ZIP / TXT">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
     </aside>
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+    <div class="mobile-tools-backdrop" id="mobileToolsBackdrop" aria-hidden="true"></div>
 
     <section class="chat-pane" aria-label="Chat conversation">
       <div class="chat-header" id="chatHeader" hidden>
@@ -242,6 +266,10 @@
           <div class="chat-meta-head">
             <div class="chat-title-row">
               <h2 id="chatTitle">Chat</h2>
+              <button class="autoscroll-status-pill" id="autoScrollStatusPill" type="button" aria-live="polite" title="Real-time auto-scroll to latest message is active — click to pause">
+                <span class="autoscroll-dot" aria-hidden="true"></span>
+                <span>Auto-scroll</span>
+              </button>
               <div class="chat-header-tags" id="chatHeaderTags"></div>
             </div>
             <p id="chatSubtitle">0 messages</p>
@@ -259,7 +287,14 @@
           </div>
         </div>
         <div class="chat-controls" id="chatControls">
-          <div class="controls-group">
+          <div class="mobile-sheet-head mobile-only" id="mobileSheetHead">
+            <span class="mobile-sheet-handle" aria-hidden="true"></span>
+            <div class="mobile-sheet-title-row">
+              <strong>Chat Tools &amp; Filters</strong>
+              <button class="btn btn-ghost btn-sm" id="mobileSheetCloseBtn" type="button">Done</button>
+            </div>
+          </div>
+          <div class="controls-group controls-group-filters">
             <label class="ctrl-label">
               Me:
               <select id="meSelect" aria-label="Select your sender name"></select>
@@ -274,8 +309,8 @@
             <select id="senderFilterSelect" aria-label="Filter by sender">
               <option value="">All Senders</option>
             </select>
-            <div class="search-box-wrap">
-              <input id="searchInput" type="search" placeholder="Search chat… (Ctrl+K)" aria-label="Search messages" />
+            <div class="search-box-wrap" id="searchBoxWrap">
+              <input id="searchInput" type="search" placeholder="Search chat… (Ctrl+K)" aria-label="Search messages" autocomplete="off" aria-autocomplete="list" aria-controls="searchHistoryDropdown" />
               <div class="search-nav-wrap" id="searchNavWrap" hidden>
                 <span class="search-match-count" id="searchMatchCount">0 / 0</span>
                 <button class="search-nav-btn" id="searchPrevBtn" type="button" aria-label="Previous search match" title="Previous match (Shift+Enter)">
@@ -285,9 +320,10 @@
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
               </div>
+              <div class="search-history-dropdown" id="searchHistoryDropdown" role="listbox" aria-label="Recent searches in this chat" hidden></div>
             </div>
           </div>
-          <div class="controls-group">
+          <div class="controls-group controls-group-actions">
             <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="starredFilterBtn" type="button" aria-pressed="false" title="Filter starred messages">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               <span>Starred</span>

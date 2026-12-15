@@ -29,14 +29,22 @@
   const dropZone = $("dropZone");
   const sidebar = $("sidebar");
   const sidebarBackdrop = $("sidebarBackdrop");
+  const mobileToolsBackdrop = $("mobileToolsBackdrop");
   const sidebarTagFilterBar = $("sidebarTagFilterBar");
   const chatList = $("chatList");
   const sidebarStats = $("sidebarStats");
   const sidebarStatsBody = $("sidebarStatsBody");
   const chatHeader = $("chatHeader");
   const chatControls = $("chatControls");
+  const mobileSheetHead = $("mobileSheetHead");
+  const mobileSheetCloseBtn = $("mobileSheetCloseBtn");
+  const mobileSidebarThemeBtn = $("mobileSidebarThemeBtn");
+  const mobileSidebarOpenBtn = $("mobileSidebarOpenBtn");
+  const mobileSidebarCloseBtn = $("mobileSidebarCloseBtn");
+  const mobileNewChatFab = $("mobileNewChatFab");
   const chatAvatar = $("chatAvatar");
   const chatHeaderTags = $("chatHeaderTags");
+  const autoScrollStatusPill = $("autoScrollStatusPill");
   const mobileBackBtn = $("mobileBackBtn");
   const mobileSearchBtn = $("mobileSearchBtn");
   const mobileGalleryBtn = $("mobileGalleryBtn");
@@ -50,7 +58,9 @@
   const senderFilterSelect = $("senderFilterSelect");
   const starredFilterBtn = $("starredFilterBtn");
   const starredCountBadge = $("starredCountBadge");
+  const searchBoxWrap = $("searchBoxWrap");
   const searchInput = $("searchInput");
+  const searchHistoryDropdown = $("searchHistoryDropdown");
   const searchNavWrap = $("searchNavWrap");
   const searchMatchCount = $("searchMatchCount");
   const searchPrevBtn = $("searchPrevBtn");
@@ -413,9 +423,20 @@
     }
   }
 
+  function syncMobileAppChrome() {
+    const isMobile = window.innerWidth <= 780;
+    const hasChat = Boolean(activeId && chats.some((c) => c.id === activeId));
+    const sidebarOpen = Boolean(sidebar && sidebar.classList.contains("open"));
+    document.body.classList.toggle("mobile-chat-active", isMobile && hasChat && !sidebarOpen);
+    if (mobileSidebarCloseBtn) {
+      mobileSidebarCloseBtn.hidden = !hasChat;
+    }
+  }
+
   function closeMobileHeaderPanels() {
     if (!chatHeader) return;
     chatHeader.classList.remove("mobile-search-open", "mobile-tools-open");
+    if (mobileToolsBackdrop) mobileToolsBackdrop.classList.remove("visible");
     if (mobileSearchBtn) {
       mobileSearchBtn.classList.remove("active");
       mobileSearchBtn.setAttribute("aria-pressed", "false");
@@ -424,6 +445,7 @@
       mobileMoreBtn.classList.remove("active");
       mobileMoreBtn.setAttribute("aria-expanded", "false");
     }
+    closeSearchHistoryDropdown();
   }
 
   function setMobileSidebarOpen(open) {
@@ -434,6 +456,210 @@
       closeMobileHeaderPanels();
       closeTagPicker();
     }
+    syncMobileAppChrome();
+  }
+
+  // =========================================================================
+  // Per-Chat Recent Search History Dropdown
+  // =========================================================================
+  const SEARCH_HISTORY_STORAGE_KEY = "wa_viewer_search_history_v1";
+  const MAX_SEARCH_HISTORY = 10;
+  let searchHistoryHighlightIdx = -1;
+  let searchHistorySaveTimer = null;
+
+  function loadAllSearchHistoryMap() {
+    try {
+      const raw = safeGetStorage(SEARCH_HISTORY_STORAGE_KEY, "");
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveAllSearchHistoryMap(map) {
+    try {
+      safeSetStorage(SEARCH_HISTORY_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function getChatSearchHistory(chat) {
+    if (!chat) return [];
+    const key = chatTagStorageKey(chat);
+    if (!key) return [];
+    const all = loadAllSearchHistoryMap();
+    const list = Array.isArray(all[key]) ? all[key] : [];
+    return list.filter((x) => typeof x === "string" && x.trim().length > 0).slice(0, MAX_SEARCH_HISTORY);
+  }
+
+  function addChatSearchHistory(chat, rawQuery) {
+    if (!chat) return;
+    const query = String(rawQuery || "").trim();
+    if (query.length < 2) return;
+    const key = chatTagStorageKey(chat);
+    if (!key) return;
+    const all = loadAllSearchHistoryMap();
+    const existing = Array.isArray(all[key]) ? all[key] : [];
+    const lower = query.toLowerCase();
+    const next = [query, ...existing.filter((item) => typeof item === "string" && item.toLowerCase() !== lower)].slice(0, MAX_SEARCH_HISTORY);
+    all[key] = next;
+    saveAllSearchHistoryMap(all);
+  }
+
+  function removeChatSearchHistoryItem(chat, query) {
+    if (!chat) return;
+    const key = chatTagStorageKey(chat);
+    if (!key) return;
+    const all = loadAllSearchHistoryMap();
+    const existing = Array.isArray(all[key]) ? all[key] : [];
+    const lower = String(query || "").toLowerCase();
+    all[key] = existing.filter((item) => typeof item === "string" && item.toLowerCase() !== lower);
+    saveAllSearchHistoryMap(all);
+  }
+
+  function clearChatSearchHistory(chat) {
+    if (!chat) return;
+    const key = chatTagStorageKey(chat);
+    if (!key) return;
+    const all = loadAllSearchHistoryMap();
+    delete all[key];
+    saveAllSearchHistoryMap(all);
+  }
+
+  function countSearchMatchesForQuery(chat, query) {
+    if (!chat || !query) return 0;
+    const q = query.toLowerCase();
+    let count = 0;
+    for (const m of chat.messages) {
+      if (m.system) continue;
+      if ((m.body && m.body.toLowerCase().includes(q)) || (m.sender && m.sender.toLowerCase().includes(q))) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  function closeSearchHistoryDropdown() {
+    if (!searchHistoryDropdown) return;
+    searchHistoryDropdown.hidden = true;
+    searchHistoryHighlightIdx = -1;
+  }
+
+  function applyRecentSearchQuery(query) {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    const cleaned = String(query || "").trim();
+    if (!cleaned) return;
+    if (searchHistorySaveTimer) {
+      clearTimeout(searchHistorySaveTimer);
+      searchHistorySaveTimer = null;
+    }
+    searchInput.value = cleaned;
+    addChatSearchHistory(chat, cleaned);
+    closeSearchHistoryDropdown();
+    renderMessages(chat);
+    if (searchMatchNodes.length > 0) {
+      activateSearchMatch(0, true);
+    }
+  }
+
+  function renderSearchHistoryDropdown() {
+    if (!searchHistoryDropdown) return;
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) {
+      closeSearchHistoryDropdown();
+      return;
+    }
+    const allItems = getChatSearchHistory(chat);
+    const filterVal = searchInput.value.trim().toLowerCase();
+    const visible = filterVal
+      ? allItems.filter((item) => item.toLowerCase().includes(filterVal) && item.toLowerCase() !== filterVal)
+      : allItems;
+
+    if (visible.length === 0) {
+      closeSearchHistoryDropdown();
+      return;
+    }
+
+    searchHistoryHighlightIdx = -1;
+    searchHistoryDropdown.innerHTML = "";
+
+    const head = document.createElement("div");
+    head.className = "search-history-head";
+    head.innerHTML = `<span>Recent in this chat</span>`;
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "search-history-clear";
+    clearBtn.textContent = "Clear all";
+    clearBtn.onmousedown = (e) => e.preventDefault();
+    clearBtn.onclick = (e) => {
+      e.stopPropagation();
+      clearChatSearchHistory(chat);
+      closeSearchHistoryDropdown();
+      showToast("Cleared recent searches for this chat", "info");
+    };
+    head.appendChild(clearBtn);
+    searchHistoryDropdown.appendChild(head);
+
+    visible.forEach((query, idx) => {
+      const row = document.createElement("div");
+      row.className = "search-history-row";
+      row.setAttribute("role", "option");
+      row.dataset.historyIdx = String(idx);
+      row.dataset.query = query;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "search-history-item";
+      const hits = countSearchMatchesForQuery(chat, query);
+      btn.innerHTML = `
+        <span class="search-history-icon" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+        </span>
+        <span class="search-history-query"></span>
+        <span class="search-history-hits">${formatNum(hits)} ${hits === 1 ? "msg" : "msgs"}</span>
+      `;
+      btn.querySelector(".search-history-query").textContent = query;
+      btn.onmousedown = (e) => e.preventDefault();
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        applyRecentSearchQuery(query);
+      };
+
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "search-history-remove";
+      rmBtn.title = `Remove "${query}" from history`;
+      rmBtn.setAttribute("aria-label", `Remove ${query}`);
+      rmBtn.textContent = "×";
+      rmBtn.onmousedown = (e) => e.preventDefault();
+      rmBtn.onclick = (e) => {
+        e.stopPropagation();
+        removeChatSearchHistoryItem(chat, query);
+        renderSearchHistoryDropdown();
+      };
+
+      row.appendChild(btn);
+      row.appendChild(rmBtn);
+      searchHistoryDropdown.appendChild(row);
+    });
+
+    searchHistoryDropdown.hidden = false;
+  }
+
+  function scheduleSearchHistorySave() {
+    if (searchHistorySaveTimer) clearTimeout(searchHistorySaveTimer);
+    searchHistorySaveTimer = setTimeout(() => {
+      searchHistorySaveTimer = null;
+      const chat = chats.find((c) => c.id === activeId);
+      const q = searchInput ? searchInput.value.trim() : "";
+      if (chat && q.length >= 2 && countSearchMatchesForQuery(chat, q) > 0) {
+        addChatSearchHistory(chat, q);
+      }
+    }, 900);
   }
 
   function safeGetStorage(key, fallback) {
@@ -526,6 +752,11 @@
       messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: "smooth" });
     } else {
       messagesEl.scrollTop = messagesEl.scrollHeight;
+      requestAnimationFrame(() => {
+        if (!messagesEl.hidden && isPinnedToBottom) {
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+      });
     }
     updateJumpLatestVisibility();
   }
@@ -558,11 +789,18 @@
     const resolved = isDark ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", resolved);
     if (themeLabel) themeLabel.textContent = isDark ? "Dark" : "Light";
+    const nextLabel = isDark ? "Switch to light theme" : "Switch to dark theme";
     if (themeBtn) {
       themeBtn.setAttribute("aria-checked", String(isDark));
-      const nextLabel = isDark ? "Switch to light theme" : "Switch to dark theme";
       themeBtn.setAttribute("aria-label", nextLabel);
       themeBtn.title = nextLabel;
+    }
+    if (mobileSidebarThemeBtn) {
+      mobileSidebarThemeBtn.setAttribute("aria-label", nextLabel);
+      mobileSidebarThemeBtn.title = nextLabel;
+      mobileSidebarThemeBtn.innerHTML = isDark
+        ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
+        : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
     }
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
@@ -588,26 +826,37 @@
     };
   }
 
-  // Auto-scroll preference toggle (persisted)
+  // Auto-scroll preference toggle (persisted) + glowing status pill
   let autoScrollEnabled = safeGetStorage("wa_viewer_auto_scroll", "true") !== "false";
   function syncAutoScrollToggleUI() {
-    if (!autoScrollToggleBtn) return;
-    autoScrollToggleBtn.classList.toggle("active", autoScrollEnabled);
-    autoScrollToggleBtn.setAttribute("aria-pressed", String(autoScrollEnabled));
-    autoScrollToggleBtn.textContent = autoScrollEnabled ? "Auto-scroll: On" : "Auto-scroll: Off";
+    if (autoScrollToggleBtn) {
+      autoScrollToggleBtn.classList.toggle("active", autoScrollEnabled);
+      autoScrollToggleBtn.setAttribute("aria-pressed", String(autoScrollEnabled));
+      autoScrollToggleBtn.textContent = autoScrollEnabled ? "Auto-scroll: On" : "Auto-scroll: Off";
+    }
+    if (autoScrollStatusPill) {
+      autoScrollStatusPill.hidden = !autoScrollEnabled;
+    }
+  }
+  function toggleAutoScrollPreference() {
+    autoScrollEnabled = !autoScrollEnabled;
+    safeSetStorage("wa_viewer_auto_scroll", String(autoScrollEnabled));
+    syncAutoScrollToggleUI();
+    showToast(
+      autoScrollEnabled
+        ? "Auto-scroll enabled for newly loaded messages"
+        : "Auto-scroll paused — new messages will pulse the Jump button",
+      "info"
+    );
   }
   syncAutoScrollToggleUI();
   if (autoScrollToggleBtn) {
-    autoScrollToggleBtn.onclick = () => {
-      autoScrollEnabled = !autoScrollEnabled;
-      safeSetStorage("wa_viewer_auto_scroll", String(autoScrollEnabled));
-      syncAutoScrollToggleUI();
-      showToast(
-        autoScrollEnabled
-          ? "Auto-scroll enabled for newly loaded messages"
-          : "Auto-scroll paused — new messages will pulse the Jump button",
-        "info"
-      );
+    autoScrollToggleBtn.onclick = toggleAutoScrollPreference;
+  }
+  if (autoScrollStatusPill) {
+    autoScrollStatusPill.onclick = (e) => {
+      e.stopPropagation();
+      toggleAutoScrollPreference();
     };
   }
 
@@ -1515,6 +1764,7 @@
     const applyWordSearch = (word) => {
       closeWordCloudModal();
       searchInput.value = word;
+      addChatSearchHistory(chat, word);
       filterSelect.value = "all";
       if (senderFilterSelect) senderFilterSelect.value = "";
       renderMessages(chat);
@@ -3207,6 +3457,10 @@
   }
 
   function renderChat(opts = {}) {
+    if (searchHistorySaveTimer) {
+      clearTimeout(searchHistorySaveTimer);
+      searchHistorySaveTimer = null;
+    }
     closeDateJumper();
     closeReactionPicker();
     closeMessageMenu();
@@ -3224,6 +3478,7 @@
       renderVoicePlaylist(null);
       syncStarredFilterUI(null);
       updateJumpLatestVisibility();
+      syncMobileAppChrome();
       return;
     }
     emptyState.hidden = true;
@@ -3231,6 +3486,7 @@
     messagesEl.hidden = false;
     chatTitle.textContent = chat.name;
     renderChatHeaderMeta(chat);
+    syncMobileAppChrome();
 
     meSelect.innerHTML = `<option value="">(All Left)</option>` + chat.senders.map((s) => `<option value="${escapeHtml(s)}"${s === chat.me ? " selected" : ""}>${escapeHtml(s)}</option>`).join("");
     meSelect.onchange = () => {
@@ -6431,18 +6687,77 @@
   if (shortcutsClose) shortcutsClose.onclick = closeShortcutsModal;
   if (shortcutsModal) shortcutsModal.onclick = (e) => { if (e.target === shortcutsModal) closeShortcutsModal(); };
 
-  if (searchPrevBtn) searchPrevBtn.onclick = () => stepSearchMatch(-1);
-  if (searchNextBtn) searchNextBtn.onclick = () => stepSearchMatch(1);
-  searchInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && searchInput.value.trim()) {
-      e.preventDefault();
-      stepSearchMatch(e.shiftKey ? -1 : 1);
-    } else if (e.key === "Escape" && searchInput.value) {
-      e.preventDefault();
-      e.stopPropagation();
-      searchInput.value = "";
+  if (searchPrevBtn) {
+    searchPrevBtn.onclick = () => {
       const c = chats.find((x) => x.id === activeId);
-      if (c) renderMessages(c);
+      if (c && searchInput.value.trim()) addChatSearchHistory(c, searchInput.value.trim());
+      closeSearchHistoryDropdown();
+      stepSearchMatch(-1);
+    };
+  }
+  if (searchNextBtn) {
+    searchNextBtn.onclick = () => {
+      const c = chats.find((x) => x.id === activeId);
+      if (c && searchInput.value.trim()) addChatSearchHistory(c, searchInput.value.trim());
+      closeSearchHistoryDropdown();
+      stepSearchMatch(1);
+    };
+  }
+  searchInput.addEventListener("focus", () => {
+    renderSearchHistoryDropdown();
+  });
+  searchInput.addEventListener("keydown", (e) => {
+    const isDropdownOpen = Boolean(searchHistoryDropdown && !searchHistoryDropdown.hidden);
+    const rows = isDropdownOpen ? Array.from(searchHistoryDropdown.querySelectorAll(".search-history-row")) : [];
+
+    if (e.key === "ArrowDown" && isDropdownOpen && rows.length > 0) {
+      e.preventDefault();
+      searchHistoryHighlightIdx = (searchHistoryHighlightIdx + 1) % rows.length;
+      rows.forEach((r, i) => r.classList.toggle("highlighted", i === searchHistoryHighlightIdx));
+      rows[searchHistoryHighlightIdx].scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (e.key === "ArrowUp" && isDropdownOpen && rows.length > 0) {
+      e.preventDefault();
+      searchHistoryHighlightIdx = searchHistoryHighlightIdx <= 0 ? rows.length - 1 : searchHistoryHighlightIdx - 1;
+      rows.forEach((r, i) => r.classList.toggle("highlighted", i === searchHistoryHighlightIdx));
+      rows[searchHistoryHighlightIdx].scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (e.key === "Enter") {
+      if (isDropdownOpen && searchHistoryHighlightIdx >= 0 && rows[searchHistoryHighlightIdx]) {
+        e.preventDefault();
+        applyRecentSearchQuery(rows[searchHistoryHighlightIdx].dataset.query || "");
+        return;
+      }
+      if (searchInput.value.trim()) {
+        e.preventDefault();
+        const c = chats.find((x) => x.id === activeId);
+        if (c) addChatSearchHistory(c, searchInput.value.trim());
+        closeSearchHistoryDropdown();
+        stepSearchMatch(e.shiftKey ? -1 : 1);
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      if (isDropdownOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeSearchHistoryDropdown();
+        return;
+      }
+      if (searchInput.value) {
+        e.preventDefault();
+        e.stopPropagation();
+        searchInput.value = "";
+        const c = chats.find((x) => x.id === activeId);
+        if (c) renderMessages(c);
+      }
+    }
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (searchHistoryDropdown && !searchHistoryDropdown.hidden && searchBoxWrap && !searchBoxWrap.contains(e.target)) {
+      closeSearchHistoryDropdown();
     }
   });
 
@@ -6573,6 +6888,24 @@
   if (sidebarBackdrop) {
     sidebarBackdrop.onclick = () => setMobileSidebarOpen(false);
   }
+  if (mobileToolsBackdrop) {
+    mobileToolsBackdrop.onclick = () => closeMobileHeaderPanels();
+  }
+  if (mobileSheetCloseBtn) {
+    mobileSheetCloseBtn.onclick = () => closeMobileHeaderPanels();
+  }
+  if (mobileSidebarThemeBtn) {
+    mobileSidebarThemeBtn.onclick = () => { if (themeBtn) themeBtn.click(); };
+  }
+  if (mobileSidebarOpenBtn) {
+    mobileSidebarOpenBtn.onclick = () => fileInput.click();
+  }
+  if (mobileSidebarCloseBtn) {
+    mobileSidebarCloseBtn.onclick = () => setMobileSidebarOpen(false);
+  }
+  if (mobileNewChatFab) {
+    mobileNewChatFab.onclick = () => fileInput.click();
+  }
   if (mobileBackBtn) {
     mobileBackBtn.onclick = () => {
       setSidebarMode("chats");
@@ -6583,6 +6916,7 @@
     mobileSearchBtn.onclick = () => {
       const opening = !chatHeader.classList.contains("mobile-search-open");
       chatHeader.classList.remove("mobile-tools-open");
+      if (mobileToolsBackdrop) mobileToolsBackdrop.classList.remove("visible");
       if (mobileMoreBtn) {
         mobileMoreBtn.classList.remove("active");
         mobileMoreBtn.setAttribute("aria-expanded", "false");
@@ -6591,7 +6925,9 @@
       mobileSearchBtn.classList.toggle("active", opening);
       mobileSearchBtn.setAttribute("aria-pressed", String(opening));
       if (opening && searchInput) {
-        setTimeout(() => { searchInput.focus(); searchInput.select(); }, 30);
+        setTimeout(() => { searchInput.focus(); searchInput.select(); renderSearchHistoryDropdown(); }, 30);
+      } else {
+        closeSearchHistoryDropdown();
       }
     };
   }
@@ -6605,21 +6941,44 @@
     mobileMoreBtn.onclick = () => {
       const opening = !chatHeader.classList.contains("mobile-tools-open");
       chatHeader.classList.remove("mobile-search-open");
+      closeSearchHistoryDropdown();
       if (mobileSearchBtn) {
         mobileSearchBtn.classList.remove("active");
         mobileSearchBtn.setAttribute("aria-pressed", "false");
       }
       chatHeader.classList.toggle("mobile-tools-open", opening);
+      if (mobileToolsBackdrop) mobileToolsBackdrop.classList.toggle("visible", opening);
       mobileMoreBtn.classList.toggle("active", opening);
       mobileMoreBtn.setAttribute("aria-expanded", String(opening));
     };
+  }
+  if (mobileSheetHead) {
+    let shStartY = 0;
+    let shStartX = 0;
+    let shTracking = false;
+    mobileSheetHead.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) { shTracking = false; return; }
+      shStartY = e.touches[0].clientY;
+      shStartX = e.touches[0].clientX;
+      shTracking = true;
+    }, { passive: true });
+    mobileSheetHead.addEventListener("touchend", (e) => {
+      if (!shTracking || !e.changedTouches || !e.changedTouches.length) return;
+      shTracking = false;
+      const dy = e.changedTouches[0].clientY - shStartY;
+      const dx = e.changedTouches[0].clientX - shStartX;
+      if (dy > 44 && dy > Math.abs(dx) * 1.3) {
+        closeMobileHeaderPanels();
+      }
+    }, { passive: true });
+    mobileSheetHead.addEventListener("touchcancel", () => { shTracking = false; }, { passive: true });
   }
   if (chatControls) {
     chatControls.addEventListener("click", (e) => {
       if (window.innerWidth > 780) return;
       const btn = e.target.closest("button");
-      if (!btn || btn.classList.contains("search-nav-btn")) return;
-      // Auto-dismiss mobile tools drawer cleanly after tapping an action button
+      if (!btn || btn.classList.contains("search-nav-btn") || btn.classList.contains("search-history-item") || btn.classList.contains("search-history-remove") || btn.classList.contains("search-history-clear")) return;
+      // Auto-dismiss mobile tools bottom sheet cleanly after tapping an action button
       if (chatHeader.classList.contains("mobile-tools-open")) {
         setTimeout(() => closeMobileHeaderPanels(), 40);
       }
@@ -6631,6 +6990,36 @@
         closeMobileHeaderPanels();
       }
     }, { passive: true });
+
+    // Native iOS/Android WhatsApp left-edge swipe right to return to Chats list
+    let edgeStartX = 0;
+    let edgeStartY = 0;
+    let edgeTracking = false;
+    messagesEl.addEventListener("touchstart", (e) => {
+      if (window.innerWidth > 780 || e.touches.length !== 1) {
+        edgeTracking = false;
+        return;
+      }
+      const x = e.touches[0].clientX;
+      if (x <= 34 && !(sidebar && sidebar.classList.contains("open"))) {
+        edgeStartX = x;
+        edgeStartY = e.touches[0].clientY;
+        edgeTracking = true;
+      } else {
+        edgeTracking = false;
+      }
+    }, { passive: true });
+    messagesEl.addEventListener("touchend", (e) => {
+      if (!edgeTracking || !e.changedTouches || !e.changedTouches.length) return;
+      edgeTracking = false;
+      const dx = e.changedTouches[0].clientX - edgeStartX;
+      const dy = e.changedTouches[0].clientY - edgeStartY;
+      if (dx > 68 && dx > Math.abs(dy) * 1.5) {
+        setSidebarMode("chats");
+        setMobileSidebarOpen(true);
+      }
+    }, { passive: true });
+    messagesEl.addEventListener("touchcancel", () => { edgeTracking = false; }, { passive: true });
   }
   if (sidebar) {
     let sbStartX = 0;
@@ -6663,10 +7052,19 @@
         setMobileSidebarOpen(false);
       }
     }
+    syncMobileAppChrome();
   });
+  syncMobileAppChrome();
 
   fileInput.onchange = (e) => { if (e.target.files.length) handleFiles(e.target.files); fileInput.value = ""; };
-  searchInput.oninput = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };
+  searchInput.oninput = () => {
+    const c = chats.find((x) => x.id === activeId);
+    if (c) {
+      renderMessages(c);
+      renderSearchHistoryDropdown();
+      scheduleSearchHistorySave();
+    }
+  };
   filterSelect.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };
   if (senderFilterSelect) {
     senderFilterSelect.onchange = () => { const c = chats.find((x) => x.id === activeId); if (c) renderMessages(c); };

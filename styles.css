@@ -3806,6 +3806,191 @@ html[data-theme="light"] .drop-overlay {
 }
 #galleryVoiceZipBtn[hidden] { display: none; }
 
+/* =========================================================================
+   Subtle Glowing Real-Time Auto-Scroll Status Pill
+   ========================================================================= */
+.autoscroll-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 168, 132, 0.34);
+  background: rgba(0, 168, 132, 0.11);
+  color: #25d366;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 0 10px rgba(0, 168, 132, 0.18), inset 0 0 6px rgba(37, 211, 102, 0.08);
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+html[data-theme="light"] .autoscroll-status-pill {
+  color: #007a61;
+  background: rgba(0, 168, 132, 0.1);
+  border-color: rgba(0, 128, 105, 0.3);
+  box-shadow: 0 0 10px rgba(0, 168, 132, 0.14);
+}
+.autoscroll-status-pill:hover {
+  background: rgba(0, 168, 132, 0.18);
+  border-color: rgba(37, 211, 102, 0.55);
+  box-shadow: 0 0 14px rgba(0, 168, 132, 0.28);
+}
+.autoscroll-status-pill[hidden] { display: none; }
+.autoscroll-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: #25d366;
+  box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.65);
+  animation: autoScrollGlow 2.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+html[data-theme="light"] .autoscroll-dot {
+  background: #00a884;
+}
+@keyframes autoScrollGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.55), 0 0 5px rgba(37, 211, 102, 0.65);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 4.5px rgba(37, 211, 102, 0), 0 0 8px rgba(37, 211, 102, 0.85);
+    opacity: 0.88;
+  }
+}
+
+/* =========================================================================
+   Recent Search History Dropdown (Per-Chat Quick Recall)
+   ========================================================================= */
+.search-box-wrap {
+  position: relative;
+}
+.search-history-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 256px;
+  width: max(100%, 272px);
+  max-width: min(360px, 92vw);
+  max-height: 290px;
+  overflow-y: auto;
+  z-index: 60;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.search-history-dropdown[hidden] { display: none; }
+.search-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+.search-history-head span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.search-history-clear {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.search-history-clear:hover {
+  color: var(--danger);
+  background: var(--surface-hover);
+}
+.search-history-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  transition: background-color 0.12s ease;
+}
+.search-history-row:hover,
+.search-history-row.highlighted {
+  background: var(--surface-hover);
+}
+.search-history-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 7px 8px;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.search-history-icon {
+  color: var(--muted);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.search-history-query {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.search-history-hits {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.search-history-remove {
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.search-history-remove:hover {
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--danger);
+}
+
+.mobile-tools-backdrop,
+.mobile-chats-topbar,
+.mobile-chats-fab,
+.mobile-sheet-head {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .breakdown-fill,
   .reaction-chip,
@@ -3818,6 +4003,8 @@ html[data-theme="light"] .drop-overlay {
   .toast,
   .jump-latest-btn,
   .jump-latest-btn.has-unread::after,
+  .autoscroll-dot,
+  .autoscroll-status-pill,
   .theme-switch-thumb,
   .theme-icon,
   .voice-eq i,
@@ -3832,6 +4019,8 @@ html[data-theme="light"] .drop-overlay {
   .lightbox-media-frame img,
   .sidebar,
   .sidebar-backdrop,
+  .mobile-tools-backdrop,
+  .chat-controls,
   .chat-item {
     transition: none;
     animation: none;
@@ -3839,12 +4028,35 @@ html[data-theme="light"] .drop-overlay {
 }
 
 /* =========================================================================
-   Top-1% Mobile WhatsApp Experience (<= 780px)
+   Top-1% Native WhatsApp Mobile App Experience (<= 780px)
    ========================================================================= */
 @media (max-width: 780px) {
   html, body {
     overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
   }
+  button, a, select, input, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* When a chat is active on mobile, act like the real full-screen WhatsApp app:
+     hide the website topbar & footer so there is zero double-header or outer scroll! */
+  body.mobile-chat-active {
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+  }
+  body.mobile-chat-active .topbar,
+  body.mobile-chat-active .guide-section,
+  body.mobile-chat-active .site-footer {
+    display: none;
+  }
+  body.mobile-chat-active .app-shell {
+    height: 100vh;
+    height: 100dvh;
+  }
+
   .topbar {
     height: 52px;
     padding: 0 10px;
@@ -3889,34 +4101,76 @@ html[data-theme="light"] .drop-overlay {
     position: relative;
   }
 
-  /* Smooth GPU-accelerated native WhatsApp slide-over sidebar */
+  /* Full-Screen Native WhatsApp Chats View with Smooth 60fps Push/Pop Slide */
   .sidebar {
     display: flex;
     position: fixed;
-    top: 52px;
+    top: 0;
     left: 0;
+    right: 0;
     bottom: 0;
-    width: min(88vw, 360px);
+    width: 100vw;
     max-width: 100vw;
-    z-index: 40;
-    transform: translateX(-104%);
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45);
+    z-index: 45;
+    transform: translate3d(-100%, 0, 0);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: none;
     will-change: transform;
   }
   .sidebar.open {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
+  }
+  .mobile-chats-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .mobile-chats-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .mobile-chats-top-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mobile-chats-fab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: 18px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    width: 54px;
+    height: 54px;
+    border: 0;
+    border-radius: 16px;
+    background: #00a884;
+    color: #041d17;
+    box-shadow: 0 8px 22px rgba(0, 168, 132, 0.42);
+    cursor: pointer;
+    z-index: 10;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+  .mobile-chats-fab:active {
+    transform: scale(0.93);
   }
   .sidebar-backdrop {
     display: block;
     position: fixed;
-    top: 52px;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 35;
-    background: rgba(0, 0, 0, 0.52);
-    backdrop-filter: blur(2px);
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.45);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.22s ease;
@@ -3929,155 +4183,273 @@ html[data-theme="light"] .drop-overlay {
   .voice-track-list {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
   .chat-item {
-    padding: 12px 14px;
-    min-height: 58px;
+    padding: 13px 16px;
+    min-height: 64px;
+    transition: background-color 0.12s ease, transform 0.1s ease;
+  }
+  .chat-item:active {
+    background: var(--surface-hover);
+    transform: scale(0.99);
   }
   .chat-tag-btn,
   .chat-remove-btn {
-    opacity: 0.86;
-    width: 32px;
-    height: 32px;
+    opacity: 0.88;
+    width: 36px;
+    height: 36px;
   }
 
-  /* Native 56px WhatsApp Mobile Chat Header */
+  /* Native Single-Row WhatsApp Mobile Chat Header */
   .chat-header {
-    padding: 8px 10px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px;
     gap: 0;
     flex-direction: column;
     align-items: stretch;
     position: relative;
-    z-index: 15;
+    z-index: 20;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
   }
   .chat-header-top {
-    gap: 8px;
-    min-height: 40px;
+    gap: 7px;
+    min-height: 42px;
+  }
+  .mobile-back-btn {
+    width: 38px;
+    height: 38px;
+    margin-left: -2px;
+  }
+  .mobile-action-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .mobile-action-btn:active,
+  .mobile-back-btn:active {
+    transform: scale(0.9);
+    background: var(--surface-hover);
   }
   .chat-header-avatar {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     font-size: 14px;
   }
   .chat-meta-head {
     min-width: 0;
     flex: 1;
   }
+  .chat-title-row {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
   .chat-header h2 {
-    font-size: 14.5px;
+    font-size: 15px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 48vw;
+    min-width: 0;
+  }
+  .autoscroll-status-pill {
+    font-size: 9.5px;
+    padding: 1.5px 6px 1.5px 5px;
+    gap: 4px;
+  }
+  .autoscroll-dot {
+    width: 5.5px;
+    height: 5.5px;
   }
   .chat-header p {
-    font-size: 11px;
+    font-size: 11.5px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .chat-header-tags .chat-header-tag-add {
+  .chat-header-tags {
     display: none;
   }
 
-  /* Collapsible mobile search bar & clean tools sheet */
+  /* Inline Mobile Search Bar (toggled by Search icon) */
   .chat-controls {
     display: none;
+  }
+  .chat-header.mobile-search-open:not(.mobile-tools-open) .chat-controls {
+    display: flex;
     width: 100%;
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    max-height: 56dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
   }
-  .chat-header.mobile-search-open .chat-controls {
-    display: flex;
-  }
-  .chat-header.mobile-search-open:not(.mobile-tools-open) .controls-group:last-child,
+  .chat-header.mobile-search-open:not(.mobile-tools-open) .mobile-sheet-head,
+  .chat-header.mobile-search-open:not(.mobile-tools-open) .controls-group-actions,
   .chat-header.mobile-search-open:not(.mobile-tools-open) .ctrl-label,
   .chat-header.mobile-search-open:not(.mobile-tools-open) #filterSelect,
   .chat-header.mobile-search-open:not(.mobile-tools-open) #senderFilterSelect {
     display: none;
   }
+
+  /* Native Slide-Up Bottom Sheet for Mobile ⋮ Tools Menu (zero layout shift!) */
+  .mobile-tools-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+  }
+  .mobile-tools-backdrop.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .chat-header.mobile-tools-open {
+    z-index: 55;
+  }
   .chat-header.mobile-tools-open .chat-controls {
     display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 52;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    padding: 8px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    max-height: 82dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.44);
+    animation: mobileSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
+  @keyframes mobileSheetUp {
+    from { transform: translate3d(0, 100%, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+  .chat-header.mobile-tools-open .mobile-sheet-head {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mobile-sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
+    align-self: center;
+  }
+  .mobile-sheet-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mobile-sheet-title-row strong {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
   .chat-controls .controls-group {
     width: 100%;
-    gap: 6px;
+    gap: 7px;
   }
-  .chat-controls .controls-group:first-child {
+  .chat-controls .controls-group-filters {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    gap: 7px;
   }
-  .chat-controls .controls-group:first-child .ctrl-label {
+  .chat-controls .controls-group-filters .ctrl-label {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
+    font-size: 13px;
   }
-  .chat-controls .controls-group:first-child .ctrl-label select {
+  .chat-controls .controls-group-filters .ctrl-label select {
     flex: 1;
   }
   .chat-controls .search-box-wrap {
     grid-column: 1 / -1;
     width: 100%;
-    padding: 2px 6px 2px 2px;
+    padding: 2px 6px 2px 4px;
+  }
+  .search-history-dropdown {
+    left: 0;
+    right: 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: 38dvh;
   }
   /* 16px prevents iOS Safari auto-zoom on input focus */
   .chat-controls input,
   .chat-controls select,
   .search-box-wrap input#searchInput {
     font-size: 16px;
-    min-height: 38px;
+    min-height: 42px;
     width: 100%;
     min-width: 0;
     flex: 1;
   }
-  .chat-controls .controls-group:last-child {
+  .chat-controls .controls-group-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: 7px;
   }
-  .chat-controls .controls-group:last-child .btn {
+  .chat-controls .controls-group-actions .btn {
     justify-content: center;
-    min-height: 38px;
-    padding: 7px 10px;
-    font-size: 12.5px;
-    touch-action: manipulation;
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 13px;
+    border-radius: 10px;
   }
 
-  /* Smooth WhatsApp Message Stream */
+  /* 60fps WhatsApp Message Stream */
   .messages {
-    padding: 12px 10px calc(22px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 9px calc(22px + env(safe-area-inset-bottom, 0px));
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
+    contain: layout style;
     gap: 5px;
   }
-  .row { max-width: 87%; }
+  .row {
+    max-width: 86%;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 84px;
+  }
   .bubble {
-    font-size: 14px;
+    font-size: 14.5px;
     line-height: 1.44;
     padding: 7px 10px 6px;
+    border-radius: 11px;
   }
   .voice-bubble-player { min-width: 214px; }
   .react-trigger,
-  .star-trigger { opacity: 0.78; }
-  .msg-menu-btn { opacity: 0.86; }
+  .star-trigger { opacity: 0.72; }
+  .msg-menu-btn {
+    opacity: 0.85;
+    width: 28px;
+    height: 28px;
+  }
   .gallery-tile-dl { opacity: 0.92; }
   .jump-latest-btn {
     right: 14px;
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    padding: 9px 13px;
-    min-height: 40px;
-    touch-action: manipulation;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    padding: 9px 14px;
+    min-height: 42px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
   }
 
   /* Empty state hero fits cleanly on phones */
@@ -4109,7 +4481,7 @@ html[data-theme="light"] .drop-overlay {
     border: 0;
   }
   .stats-dialog-head {
-    padding: 12px 14px;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
     gap: 8px;
     flex-wrap: wrap;
   }
@@ -4154,7 +4526,7 @@ html[data-theme="light"] .drop-overlay {
   }
   .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .gallery-list-row { flex-wrap: wrap; }
-  .wa-viewer-bar { padding: 8px 10px; }
+  .wa-viewer-bar { padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; }
   .wa-viewer-zoom-pct { display: none; }
   .lightbox-stage {
     padding: 12px 10px;
@@ -4174,8 +4546,9 @@ html[data-theme="light"] .drop-overlay {
 }
 
 @media print {
-  .topbar, .sidebar, .sidebar-backdrop, .chat-controls, .mobile-chat-actions, .mobile-back-btn, .chat-header-tag-add, .tag-picker-popover, .chat-read-progress, .date-jumper-popover, .guide-section, .site-footer, .react-trigger, .star-trigger, .msg-menu-btn, .msg-context-menu, .video-expand-btn, .reaction-picker, .stats-overlay, .toast-stack, .jump-latest-btn, .drop-overlay, .voice-speed-group, .voice-bubble-dl { display: none !important; }
+  .topbar, .sidebar, .sidebar-backdrop, .mobile-tools-backdrop, .mobile-chats-topbar, .mobile-chats-fab, .mobile-sheet-head, .autoscroll-status-pill, .search-history-dropdown, .chat-controls, .mobile-chat-actions, .mobile-back-btn, .chat-header-tag-add, .tag-picker-popover, .chat-read-progress, .date-jumper-popover, .guide-section, .site-footer, .react-trigger, .star-trigger, .msg-menu-btn, .msg-context-menu, .video-expand-btn, .reaction-picker, .stats-overlay, .toast-stack, .jump-latest-btn, .drop-overlay, .voice-speed-group, .voice-bubble-dl { display: none !important; }
   .app-shell { display: block; height: auto; }
   .messages { overflow: visible; padding: 0; }
 }
+
 

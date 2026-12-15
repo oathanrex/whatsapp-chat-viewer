@@ -17,15 +17,16 @@
   const modal = $("modal");
   const modalBody = $("modalBody");
 
-  // Theme toggle (persisted)
-  const savedTheme = localStorage.getItem("wa_viewer_theme") || "dark";
+  // Theme toggle (safe against full-origin localStorage quota)
+  let savedTheme = "dark";
+  try { savedTheme = localStorage.getItem("wa_viewer_theme") || "dark"; } catch {}
   document.documentElement.setAttribute("data-theme", savedTheme);
   $("themeBtn").textContent = savedTheme === "dark" ? "☀ Light" : "🌙 Dark";
   $("themeBtn").onclick = () => {
     const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("wa_viewer_theme", next);
     $("themeBtn").textContent = next === "dark" ? "☀ Light" : "🌙 Dark";
+    try { localStorage.setItem("wa_viewer_theme", next); } catch {}
   };
 
   // Pure-JS ZIP Reader (Store + Deflate via native DecompressionStream)

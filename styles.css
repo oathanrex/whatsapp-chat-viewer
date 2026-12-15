@@ -868,6 +868,13 @@ mark { background: #ffd279; color: #111; border-radius: 2px; padding: 0 2px; }
   gap: 4px 8px;
   font-variant-numeric: tabular-nums;
 }
+.sidebar-stats-peak {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
 .sidebar-pdf-export-btn {
   margin-top: 9px;
   width: 100%;
@@ -3838,12 +3845,58 @@ html[data-theme="light"] .drop-overlay {
   background: var(--tag-color, var(--accent));
   flex-shrink: 0;
 }
+.chat-list-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+.chat-list-section-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.chat-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.chat-name-row .chat-name {
+  flex: 1;
+  min-width: 0;
+}
+.chat-pin-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+.chat-pin-indicator svg {
+  width: 11px;
+  height: 11px;
+}
+.chat-item.is-pinned {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.chat-item.is-pinned.active {
+  background: var(--accent-soft);
+}
 .chat-item-actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
 }
+.chat-pin-btn,
 .chat-tag-btn {
   width: 26px;
   height: 26px;
@@ -3857,16 +3910,28 @@ html[data-theme="light"] .drop-overlay {
   cursor: pointer;
   opacity: 0.55;
   touch-action: manipulation;
-  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
+.chat-item:hover .chat-pin-btn,
+.chat-item.active .chat-pin-btn,
+.chat-pin-btn.is-pinned,
+.chat-pin-btn:focus-visible,
 .chat-item:hover .chat-tag-btn,
 .chat-item.active .chat-tag-btn,
 .chat-tag-btn.has-tags,
 .chat-tag-btn:focus-visible {
   opacity: 1;
 }
+.chat-pin-btn:hover,
 .chat-tag-btn:hover {
   background: var(--surface-hover);
+  color: var(--accent);
+}
+.chat-pin-btn:active,
+.chat-tag-btn:active {
+  transform: scale(0.92);
+}
+.chat-pin-btn.is-pinned {
   color: var(--accent);
 }
 .chat-tag-btn.has-tags {
@@ -3996,6 +4061,34 @@ html[data-theme="light"] .drop-overlay {
   gap: 4px;
   flex-wrap: wrap;
 }
+.chat-header-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 7px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+.chat-header-pin-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0, 168, 132, 0.08);
+}
+.chat-header-pin-btn.is-pinned {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.chat-header-pin-btn:active {
+  transform: scale(0.95);
+}
 .chat-header-tag-add {
   border: 1px dashed var(--border);
   background: transparent;
@@ -4012,6 +4105,22 @@ html[data-theme="light"] .drop-overlay {
   border-color: var(--accent);
   color: var(--accent);
   background: rgba(0, 168, 132, 0.08);
+}
+.sound-toggle-btn {
+  transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease, opacity 0.14s ease;
+}
+.sound-toggle-btn.is-unmuted {
+  color: var(--accent);
+}
+.sound-toggle-btn.is-muted {
+  color: var(--muted);
+  opacity: 0.72;
+}
+.sound-toggle-btn:hover {
+  opacity: 1;
+}
+.sound-toggle-btn:active {
+  transform: scale(0.92);
 }
 .chat-header-tags .chat-tag-chip {
   cursor: pointer;
@@ -4275,6 +4384,9 @@ html[data-theme="light"] .autoscroll-dot {
   .mobile-tools-backdrop,
   .chat-controls,
   .chat-item,
+  .chat-pin-btn,
+  .chat-header-pin-btn,
+  .sound-toggle-btn,
   .sidebar-tag-pill,
   .sidebar-pdf-export-btn,
   .mobile-chats-fab {
@@ -4504,11 +4616,15 @@ html[data-theme="light"] .autoscroll-dot {
     background: var(--surface-hover);
     transform: scale(0.99);
   }
+  .chat-pin-btn,
   .chat-tag-btn,
   .chat-remove-btn {
     opacity: 0.88;
-    width: 36px;
+    width: 34px;
     height: 36px;
+  }
+  .chat-pin-btn.is-pinned {
+    opacity: 1;
   }
 
   /* Native Single-Row WhatsApp Mobile Chat Header (strict zero horizontal overflow) */
@@ -5104,8 +5220,451 @@ html[data-theme="light"] .autoscroll-dot {
   }
 }
 
+/* =========================================================================
+   Interactive Analytics Dashboard Widget (Peak Hours & Daily Activity Heatmap)
+   ========================================================================= */
+.chat-analytics-widget {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px 14px;
+  max-height: 440px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+}
+.chat-analytics-widget[hidden] {
+  display: none;
+}
+.analytics-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.analytics-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.analytics-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.analytics-tab-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.analytics-tab-btn:hover {
+  color: var(--text);
+}
+.analytics-tab-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.analytics-controls-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.analytics-sender-select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12px;
+  max-width: 210px;
+  min-width: 0;
+  cursor: pointer;
+}
+.analytics-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.analytics-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.analytics-metric {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.analytics-metric-lbl {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.analytics-metric-val {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.analytics-metric-sub {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.analytics-dual-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.analytics-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.analytics-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.analytics-panel-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.analytics-panel-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.analytics-clear-btn {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.analytics-clear-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.analytics-chart-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.analytics-timeblocks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.analytics-timeblock {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.analytics-timeblock-lbl {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.analytics-timeblock-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.analytics-timeblock-val small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.analytics-inspector-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-height: 32px;
+}
+.analytics-inspector-bar strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.analytics-jump-link {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.analytics-jump-link:hover {
+  text-decoration: underline;
+}
+
+/* Daily Calendar Heatmap */
+.heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.hm-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  display: inline-block;
+}
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.heatmap-months-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.heatmap-day-spacer {
+  width: 26px;
+  flex-shrink: 0;
+}
+.heatmap-months-grid {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.heatmap-month-lbl {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: visible;
+}
+.heatmap-body {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.heatmap-weekdays {
+  width: 26px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-rows: repeat(7, 12px);
+  gap: 3px;
+  font-size: 9.5px;
+  color: var(--muted);
+  line-height: 12px;
+}
+.heatmap-weeks-grid {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.heatmap-week-col {
+  display: grid;
+  grid-template-rows: repeat(7, 12px);
+  gap: 3px;
+}
+.hm-cell {
+  width: 100%;
+  height: 12px;
+  min-width: 10px;
+  border: 0;
+  padding: 0;
+  border-radius: 3px;
+  cursor: default;
+  transition: transform 0.1s ease, outline-color 0.1s ease;
+}
+.hm-cell.is-clickable {
+  cursor: pointer;
+}
+.hm-cell.is-clickable:hover,
+.hm-cell.is-selected {
+  transform: scale(1.18);
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.hm-cell.is-future {
+  opacity: 0.25;
+}
+
+/* Emerald Heatmap Intensity Scale (Dark Default) */
+.hm-lv-0 { background: rgba(255, 255, 255, 0.06); }
+.hm-lv-1 { background: rgba(0, 168, 132, 0.26); }
+.hm-lv-2 { background: rgba(0, 168, 132, 0.50); }
+.hm-lv-3 { background: rgba(0, 168, 132, 0.76); }
+.hm-lv-4 { background: #00d4a4; }
+
+[data-theme="light"] .hm-lv-0 { background: #e6ebef; }
+[data-theme="light"] .hm-lv-1 { background: #b2ebd9; }
+[data-theme="light"] .hm-lv-2 { background: #5cd6b1; }
+[data-theme="light"] .hm-lv-3 { background: #14a882; }
+[data-theme="light"] .hm-lv-4 { background: #006b54; }
+
+/* 7x24 Day-by-Hour Activity Matrix */
+.matrix-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.matrix-grid-head,
+.matrix-row {
+  display: grid;
+  grid-template-columns: 32px repeat(24, minmax(12px, 1fr));
+  gap: 3px;
+  align-items: center;
+  min-width: 390px;
+}
+.matrix-grid-head {
+  margin-bottom: 4px;
+}
+.matrix-row + .matrix-row {
+  margin-top: 3px;
+}
+.matrix-day-lbl {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.matrix-hr-lbl {
+  font-size: 9.5px;
+  color: var(--muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mx-cell {
+  width: 100%;
+  height: 18px;
+  border: 0;
+  padding: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+.mx-cell:hover,
+.mx-cell.is-selected {
+  transform: scale(1.14);
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+@media (max-width: 960px) {
+  .analytics-dual-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 780px) {
+  .chat-analytics-widget {
+    max-height: 54vh;
+    padding: 10px 10px 12px;
+  }
+  .analytics-top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .analytics-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .analytics-tab-btn {
+    padding: 7px 4px;
+    font-size: 11px;
+    text-align: center;
+  }
+  .analytics-controls-right {
+    justify-content: space-between;
+  }
+  .analytics-sender-select {
+    flex: 1;
+    max-width: none;
+  }
+  .analytics-metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .analytics-timeblocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-tab-btn,
+  .hm-cell,
+  .mx-cell {
+    transition: none;
+  }
+}
+
 @media print {
-  .topbar, .sidebar, .sidebar-backdrop, .mobile-tools-backdrop, .mobile-chats-topbar, .mobile-chats-fab, .mobile-sheet-head, .autoscroll-status-pill, .search-history-dropdown, .chat-controls, .mobile-chat-actions, .mobile-back-btn, .chat-header-tag-add, .tag-picker-popover, .chat-read-progress, .date-jumper-popover, .guide-section, .site-footer, .react-trigger, .star-trigger, .msg-menu-btn, .msg-context-menu, .video-expand-btn, .reaction-picker, .stats-overlay, .toast-stack, .jump-latest-btn, .drop-overlay, .voice-speed-group, .voice-bubble-dl { display: none !important; }
+  .topbar, .sidebar, .sidebar-backdrop, .mobile-tools-backdrop, .mobile-chats-topbar, .mobile-chats-fab, .mobile-sheet-head, .autoscroll-status-pill, .search-history-dropdown, .chat-controls, .mobile-chat-actions, .mobile-back-btn, .chat-header-tag-add, .chat-header-pin-btn, .chat-analytics-widget, .tag-picker-popover, .chat-read-progress, .date-jumper-popover, .guide-section, .site-footer, .react-trigger, .star-trigger, .msg-menu-btn, .msg-context-menu, .video-expand-btn, .reaction-picker, .stats-overlay, .toast-stack, .jump-latest-btn, .drop-overlay, .voice-speed-group, .voice-bubble-dl { display: none !important; }
   .app-shell { display: block; height: auto; }
   .messages { overflow: visible; padding: 0; }
 }

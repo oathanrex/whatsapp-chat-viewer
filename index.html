@@ -116,6 +116,9 @@
       <button class="icon-btn shortcuts-btn" id="shortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/></svg>
       </button>
+      <button class="icon-btn sound-toggle-btn" id="soundToggleBtn" type="button" aria-pressed="true" aria-label="Mute message sound effects" title="Message sounds: On (M)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
       <button class="theme-switch" id="themeBtn" type="button" role="switch" aria-checked="true" aria-label="Switch to light theme" title="Switch to light theme">
         <span class="theme-switch-track" aria-hidden="true">
           <span class="theme-switch-thumb"></span>
@@ -145,6 +148,9 @@
           <span>WhatsApp Viewer</span>
         </div>
         <div class="mobile-chats-top-actions">
+          <button class="icon-btn mobile-action-btn sound-toggle-btn" id="mobileSidebarSoundBtn" type="button" aria-pressed="true" aria-label="Mute message sound effects" title="Message sounds: On">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
           <button class="icon-btn mobile-action-btn" id="mobileSidebarThemeBtn" type="button" aria-label="Switch theme" title="Toggle theme">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           </button>
@@ -197,6 +203,8 @@
             <div class="sidebar-stats-actions">
               <button class="sidebar-stats-link" id="sidebarGalleryBtn" type="button">Gallery</button>
               <span class="sep-dot" aria-hidden="true">·</span>
+              <button class="sidebar-stats-link" id="sidebarAnalyticsBtn" type="button" title="Toggle interactive peak hours &amp; activity heatmap widget">Heatmap</button>
+              <span class="sep-dot" aria-hidden="true">·</span>
               <button class="sidebar-stats-link" id="sidebarWordCloudBtn" type="button">Word Cloud</button>
               <span class="sep-dot" aria-hidden="true">·</span>
               <button class="sidebar-stats-link" id="sidebarStatsBtn" type="button">Stats</button>
@@ -204,6 +212,7 @@
           </div>
           <div class="sidebar-stats-grid" id="sidebarStatsBody"></div>
           <div class="sidebar-stats-media" id="sidebarStatsMedia"></div>
+          <div class="sidebar-stats-peak" id="sidebarStatsPeak" hidden></div>
           <button class="btn btn-sm sidebar-pdf-export-btn" id="sidebarExportPdfBtn" type="button" title="Export chat analytics, activity timeline, and participant breakdown charts as a clean PDF report">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
             <span data-btn-label>Export Analytics PDF</span>
@@ -281,6 +290,9 @@
             <p id="chatSubtitle">0 messages</p>
           </div>
           <div class="mobile-chat-actions mobile-only" aria-label="Quick chat actions">
+            <button class="icon-btn mobile-action-btn sound-toggle-btn" id="mobileChatSoundBtn" type="button" aria-pressed="true" aria-label="Mute message sound effects" title="Message sounds: On">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
             <button class="icon-btn mobile-action-btn" id="mobileSearchBtn" type="button" aria-label="Search chat" aria-pressed="false" title="Search chat">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </button>
@@ -330,6 +342,10 @@
             </div>
           </div>
           <div class="controls-group controls-group-actions">
+            <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="pinChatBtn" type="button" aria-pressed="false" title="Pin or unpin this chat to the top of the sidebar (P)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+              <span data-pin-label>Pin Chat</span>
+            </button>
             <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="starredFilterBtn" type="button" aria-pressed="false" title="Filter starred messages">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               <span>Starred</span>
@@ -353,6 +369,10 @@
             </button>
             <button class="btn btn-ghost btn-sm btn-toggle active" id="autoScrollToggleBtn" type="button" aria-pressed="true" title="Toggle automatic scroll to latest message when loading chats">Auto-scroll: On</button>
             <button class="btn btn-ghost btn-sm btn-toggle active" id="reactionsToggleBtn" type="button" aria-pressed="true" title="Show or hide emoji reaction tags">Reactions: On</button>
+            <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="analyticsWidgetBtn" type="button" aria-pressed="false" title="Toggle interactive peak hours &amp; daily activity heatmap widget (A)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>
+              <span>Heatmap</span>
+            </button>
             <button class="btn btn-ghost btn-sm" id="statsBtn" type="button" title="View chat summary statistics &amp; activity timeline">Stats</button>
             <button class="btn btn-ghost btn-sm" id="wordCloudBtn" type="button" title="Visualize most frequently used words">Word Cloud</button>
             <button class="btn btn-ghost btn-sm btn-icon-label" id="exportDialogBtn" type="button" title="Export chat backup with format presets (Plain-Text, Markdown, Timestamped CSV, WhatsApp TXT, JSON)">
@@ -369,6 +389,10 @@
       <div class="chat-read-progress" id="chatReadProgress" aria-hidden="true" hidden>
         <div class="chat-read-progress-bar" id="chatReadProgressBar"></div>
       </div>
+
+      <section class="chat-analytics-widget" id="chatAnalyticsWidget" aria-label="Interactive chat activity analytics" hidden>
+        <div id="chatAnalyticsMount"></div>
+      </section>
 
       <div class="messages" id="messages" hidden></div>
 
@@ -640,6 +664,9 @@
           <div class="shortcut-item"><span>Zoom in / out photo</span><kbd>+ / −</kbd></div>
           <div class="shortcut-item"><span>Reset photo zoom</span><kbd>0</kbd></div>
           <div class="shortcut-item"><span>Rotate photo 90°</span><kbd>R</kbd></div>
+          <div class="shortcut-item"><span>Pin / unpin active chat</span><kbd>P</kbd></div>
+          <div class="shortcut-item"><span>Toggle peak hours &amp; heatmap</span><kbd>A</kbd></div>
+          <div class="shortcut-item"><span>Mute / unmute message sounds</span><kbd>M</kbd></div>
           <div class="shortcut-item"><span>Open shortcuts guide</span><kbd>?</kbd></div>
           <div class="shortcut-item"><span>Close open dialog or menu</span><kbd>Esc</kbd></div>
         </div>

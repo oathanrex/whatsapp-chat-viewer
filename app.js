@@ -35,11 +35,17 @@
   const sidebarStats = $("sidebarStats");
   const sidebarStatsBody = $("sidebarStatsBody");
   const sidebarStatsMedia = $("sidebarStatsMedia");
+  const sidebarStatsPeak = $("sidebarStatsPeak");
   const sidebarExportPdfBtn = $("sidebarExportPdfBtn");
+  const sidebarAnalyticsBtn = $("sidebarAnalyticsBtn");
+  const analyticsWidgetBtn = $("analyticsWidgetBtn");
+  const chatAnalyticsWidget = $("chatAnalyticsWidget");
+  const chatAnalyticsMount = $("chatAnalyticsMount");
   const chatHeader = $("chatHeader");
   const chatControls = $("chatControls");
   const mobileSheetHead = $("mobileSheetHead");
   const mobileSheetCloseBtn = $("mobileSheetCloseBtn");
+  const mobileSidebarSoundBtn = $("mobileSidebarSoundBtn");
   const mobileSidebarThemeBtn = $("mobileSidebarThemeBtn");
   const mobileSidebarCloseBtn = $("mobileSidebarCloseBtn");
   const mobileNewChatFab = $("mobileNewChatFab");
@@ -47,6 +53,7 @@
   const chatHeaderTags = $("chatHeaderTags");
   const autoScrollStatusPill = $("autoScrollStatusPill");
   const mobileBackBtn = $("mobileBackBtn");
+  const mobileChatSoundBtn = $("mobileChatSoundBtn");
   const mobileSearchBtn = $("mobileSearchBtn");
   const mobileGalleryBtn = $("mobileGalleryBtn");
   const mobileMoreBtn = $("mobileMoreBtn");
@@ -57,6 +64,7 @@
   const meSelect = $("meSelect");
   const filterSelect = $("filterSelect");
   const senderFilterSelect = $("senderFilterSelect");
+  const pinChatBtn = $("pinChatBtn");
   const starredFilterBtn = $("starredFilterBtn");
   const starredCountBadge = $("starredCountBadge");
   const searchBoxWrap = $("searchBoxWrap");
@@ -68,6 +76,7 @@
   const searchNextBtn = $("searchNextBtn");
   const autoScrollToggleBtn = $("autoScrollToggleBtn");
   const reactionsToggleBtn = $("reactionsToggleBtn");
+  const soundToggleBtn = $("soundToggleBtn");
   const themeBtn = $("themeBtn");
   const themeLabel = $("themeLabel");
   const modal = $("modal");
@@ -205,8 +214,91 @@
   ];
   const CHAT_TAG_MAP = new Map(CHAT_TAGS.map((t) => [t.id, t]));
   const CHAT_TAGS_STORAGE_KEY = "wa_viewer_chat_tags_v1";
+  const CHAT_PINS_STORAGE_KEY = "wa_viewer_chat_pins_v1";
   let activeTagFilter = "all";
   let closeTagPickerCleanup = null;
+
+  function loadAllChatPinsMap() {
+    try {
+      const raw = safeGetStorage(CHAT_PINS_STORAGE_KEY, "");
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveChatPin(chat) {
+    if (!chat) return;
+    const key = chatTagStorageKey(chat);
+    if (!key) return;
+    const all = loadAllChatPinsMap();
+    if (chat.pinned) {
+      all[key] = Number(chat.pinnedAt) || Date.now();
+    } else {
+      delete all[key];
+    }
+    try {
+      safeSetStorage(CHAT_PINS_STORAGE_KEY, JSON.stringify(all));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function applySavedPin(chat) {
+    if (!chat) return;
+    const key = chatTagStorageKey(chat);
+    const all = loadAllChatPinsMap();
+    if (key && Object.prototype.hasOwnProperty.call(all, key) && all[key]) {
+      chat.pinned = true;
+      chat.pinnedAt = Number(all[key]) || Date.now();
+    } else {
+      chat.pinned = false;
+      chat.pinnedAt = 0;
+    }
+  }
+
+  function getOrderedChats(sourceList = chats) {
+    const pinned = [];
+    const regular = [];
+    for (const c of sourceList) {
+      if (c && c.pinned) pinned.push(c);
+      else regular.push(c);
+    }
+    pinned.sort((a, b) => (Number(b.pinnedAt) || 0) - (Number(a.pinnedAt) || 0));
+    return { pinned, regular, ordered: pinned.concat(regular) };
+  }
+
+  function syncPinChatControls(chat) {
+    if (!pinChatBtn) return;
+    const isPinned = Boolean(chat && chat.pinned);
+    pinChatBtn.classList.toggle("active", isPinned);
+    pinChatBtn.setAttribute("aria-pressed", String(isPinned));
+    pinChatBtn.title = isPinned
+      ? "Unpin this chat from the top of the sidebar (P)"
+      : "Pin this chat to the top of the sidebar (P)";
+    const lbl = pinChatBtn.querySelector("[data-pin-label]");
+    if (lbl) lbl.textContent = isPinned ? "Pinned" : "Pin Chat";
+  }
+
+  function toggleChatPin(chat) {
+    if (!chat) return;
+    chat.pinned = !chat.pinned;
+    chat.pinnedAt = chat.pinned ? Date.now() : 0;
+    saveChatPin(chat);
+    renderSidebar();
+    if (chat.id === activeId) {
+      renderChatHeaderMeta(chat);
+      syncPinChatControls(chat);
+    }
+    if (chat.pinned) {
+      playMessageSound("sent", { force: true });
+      showToast(`Pinned "${chat.name}" to top of sidebar`, "success");
+    } else {
+      showToast(`Unpinned "${chat.name}"`, "info");
+    }
+  }
 
   function chatTagStorageKey(chat) {
     if (!chat) return "";
@@ -423,6 +515,18 @@
         };
         chatHeaderTags.appendChild(chip);
       }
+      const pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.className = "chat-header-pin-btn" + (chat.pinned ? " is-pinned" : "");
+      pinBtn.setAttribute("aria-pressed", String(Boolean(chat.pinned)));
+      pinBtn.title = chat.pinned ? "Pinned to top — click to unpin (P)" : "Pin chat to top of sidebar (P)";
+      pinBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="${chat.pinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg><span>${chat.pinned ? "Pinned" : "Pin"}</span>`;
+      pinBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleChatPin(chat);
+      };
+      chatHeaderTags.appendChild(pinBtn);
+
       const addBtn = document.createElement("button");
       addBtn.type = "button";
       addBtn.className = "chat-header-tag-add";
@@ -434,6 +538,7 @@
       };
       chatHeaderTags.appendChild(addBtn);
     }
+    syncPinChatControls(chat);
   }
 
   function syncMobileAppChrome() {
@@ -763,6 +868,7 @@
   function scrollToLatest(smooth = false) {
     if (messagesEl.hidden) return;
     const active = chats.find((c) => c.id === activeId);
+    const hadUnread = active ? Number(active.unreadCount || 0) : 0;
     if (active) active.unreadCount = 0;
     isPinnedToBottom = true;
     if (smooth && typeof messagesEl.scrollTo === "function") {
@@ -774,6 +880,9 @@
           messagesEl.scrollTop = messagesEl.scrollHeight;
         }
       });
+    }
+    if (smooth && hadUnread > 0) {
+      playMessageSound("received");
     }
     updateJumpLatestVisibility();
   }
@@ -840,6 +949,182 @@
         if (statsModal.classList.contains("open")) renderStatsModal(active, { preserveScroll: true });
         if (wordCloudModal.classList.contains("open")) renderWordCloudModal(active);
       }
+    };
+  }
+
+  // Subtle Web Audio Message Sound Effects (Sent / Received) + Header Mute Toggle
+  const SOUND_MUTED_STORAGE_KEY = "wa_viewer_sound_muted";
+  let soundMuted = safeGetStorage(SOUND_MUTED_STORAGE_KEY, "false") === "true";
+  let soundAudioCtx = null;
+  let lastSoundTriggerMs = 0;
+
+  function ensureSoundContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!soundAudioCtx) {
+      try {
+        soundAudioCtx = new AudioCtx();
+      } catch {
+        return null;
+      }
+    }
+    if (soundAudioCtx.state === "suspended") {
+      soundAudioCtx.resume().catch(() => {});
+    }
+    return soundAudioCtx;
+  }
+
+  function isAnyChatAudioPlaying() {
+    try {
+      if (voiceAudio && !voiceAudio.paused && !voiceAudio.ended) return true;
+      const mediaEls = document.querySelectorAll(".messages audio, .messages video");
+      for (const el of mediaEls) {
+        if (!el.paused && !el.ended) return true;
+      }
+    } catch {
+      // Ignore query issues
+    }
+    return false;
+  }
+
+  function scheduleMessageTone(ctx, kind) {
+    if (!ctx || ctx.state === "closed") return;
+    try {
+      const t0 = ctx.currentTime + 0.006;
+      if (kind === "sent") {
+        // Warm, crisp outgoing message pop (ascending soft tone)
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        overtone.type = "triangle";
+        osc.frequency.setValueAtTime(490, t0);
+        osc.frequency.exponentialRampToValueAtTime(740, t0 + 0.055);
+        overtone.frequency.setValueAtTime(980, t0);
+        overtone.frequency.exponentialRampToValueAtTime(1480, t0 + 0.055);
+
+        const overGain = ctx.createGain();
+        overGain.gain.setValueAtTime(0.18, t0);
+        overtone.connect(overGain);
+        overGain.connect(gain);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.068, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
+
+        osc.start(t0);
+        overtone.start(t0);
+        osc.stop(t0 + 0.095);
+        overtone.stop(t0 + 0.095);
+      } else {
+        // Gentle two-note incoming message chime
+        const notes = [
+          { freq: 659.25, delay: 0, dur: 0.085, peak: 0.055 },
+          { freq: 880.0, delay: 0.052, dur: 0.125, peak: 0.062 }
+        ];
+        for (const n of notes) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          const start = t0 + n.delay;
+          osc.frequency.setValueAtTime(n.freq, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(n.peak, start + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + n.dur + 0.015);
+        }
+      }
+    } catch {
+      // Gracefully ignore audio scheduling errors on restricted browsers
+    }
+  }
+
+  function playMessageSound(kind = "received", opts = {}) {
+    if (soundMuted) return;
+    const nowMs = Date.now();
+    if (!opts.force && nowMs - lastSoundTriggerMs < 95) return;
+    if (!opts.force && isAnyChatAudioPlaying()) return;
+    const ctx = ensureSoundContext();
+    if (!ctx || ctx.state === "closed") return;
+    lastSoundTriggerMs = nowMs;
+    if (ctx.state === "suspended") {
+      ctx.resume().then(() => scheduleMessageTone(ctx, kind)).catch(() => {});
+      return;
+    }
+    scheduleMessageTone(ctx, kind);
+  }
+
+  function playLatestMessageDirectionSound(chat, opts = {}) {
+    if (!chat || !Array.isArray(chat.messages) || !chat.messages.length) return;
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      const m = chat.messages[i];
+      if (!m || m.system) continue;
+      const isOut = Boolean(chat.me && m.sender === chat.me);
+      playMessageSound(isOut ? "sent" : "received", opts);
+      return;
+    }
+  }
+
+  function buildSoundSvg(isMuted, size = 16) {
+    if (isMuted) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`;
+    }
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+  }
+
+  function syncSoundUI() {
+    const isUnmuted = !soundMuted;
+    const label = isUnmuted ? "Mute message sound effects" : "Unmute message sound effects";
+    const tipDesktop = isUnmuted ? "Message sounds: On (M)" : "Message sounds: Muted (M)";
+    const tipMobile = isUnmuted ? "Message sounds: On" : "Message sounds: Muted";
+    const pairs = [
+      [soundToggleBtn, 16, tipDesktop],
+      [mobileSidebarSoundBtn, 17, tipMobile],
+      [mobileChatSoundBtn, 17, tipMobile]
+    ];
+    for (const [btn, sz, tip] of pairs) {
+      if (!btn) continue;
+      btn.classList.toggle("is-muted", soundMuted);
+      btn.classList.toggle("is-unmuted", isUnmuted);
+      btn.setAttribute("aria-pressed", String(isUnmuted));
+      btn.setAttribute("aria-label", label);
+      btn.title = tip;
+      btn.innerHTML = buildSoundSvg(soundMuted, sz);
+    }
+  }
+
+  function toggleSoundMute() {
+    soundMuted = !soundMuted;
+    safeSetStorage(SOUND_MUTED_STORAGE_KEY, String(soundMuted));
+    syncSoundUI();
+    if (!soundMuted) {
+      playMessageSound("received", { force: true });
+      showToast("Message sound effects enabled", "info");
+    } else {
+      showToast("Message sound effects muted", "info");
+    }
+  }
+
+  // Silently unlock Web Audio on first user interaction
+  const unlockAudioOnce = () => {
+    if (!soundMuted) ensureSoundContext();
+  };
+  document.addEventListener("pointerdown", unlockAudioOnce, { once: true, passive: true });
+  document.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true });
+
+  syncSoundUI();
+  if (soundToggleBtn) soundToggleBtn.onclick = toggleSoundMute;
+  if (mobileSidebarSoundBtn) mobileSidebarSoundBtn.onclick = toggleSoundMute;
+  if (mobileChatSoundBtn) mobileChatSoundBtn.onclick = toggleSoundMute;
+  if (pinChatBtn) {
+    pinChatBtn.onclick = () => {
+      const active = chats.find((c) => c.id === activeId);
+      if (active) toggleChatPin(active);
     };
   }
 
@@ -1426,6 +1711,34 @@
     return { ts: Number.MAX_SAFE_INTEGER, label: String(dateStr || "") };
   }
 
+  function parseMessageHour(timeStr) {
+    if (!timeStr) return -1;
+    const cleaned = cleanInvisibleChars(String(timeStr)).replace(/[\u202f\u00a0]/g, " ").trim();
+    const m = cleaned.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(a\.?m\.?|p\.?m\.?)?$/i);
+    if (!m) return -1;
+    let h = Number(m[1]);
+    const meridiem = (m[3] || "").replace(/\./g, "").toLowerCase();
+    if (meridiem === "am") {
+      if (h === 12) h = 0;
+      else if (h > 12) return -1;
+    } else if (meridiem === "pm") {
+      if (h >= 1 && h <= 11) h += 12;
+      else if (h !== 12) return -1;
+    }
+    return h >= 0 && h <= 23 ? h : -1;
+  }
+
+  function formatHourPeakCompact(h) {
+    if (typeof h !== "number" || h < 0 || h > 23) return "";
+    const fmt = (hr) => {
+      const mod = ((hr % 24) + 24) % 24;
+      const suffix = mod >= 12 ? "PM" : "AM";
+      const h12 = mod % 12 === 0 ? 12 : mod % 12;
+      return `${h12} ${suffix}`;
+    };
+    return `${fmt(h)} – ${fmt(h + 1)}`;
+  }
+
   // Compute Summary Statistics for a Chat
   function computeChatStats(chat) {
     const media = { total: 0, images: 0, videos: 0, voiceNotes: 0, documents: 0 };
@@ -1433,6 +1746,10 @@
     const participantMap = new Map();
     const reactionsGivenMap = new Map();
     const dailyMap = new Map();
+    const parsedDateCache = new Map();
+    const analyticsRecords = [];
+    const hourCounts = new Array(24).fill(0);
+    const dowCounts = new Array(7).fill(0);
     const activeDates = new Set();
     let totalMessages = 0;
     let systemMessages = 0;
@@ -1472,9 +1789,14 @@
       const p = ensureParticipant(senderName);
       p.count++;
 
+      let parsedDate = null;
       if (m.date) {
+        parsedDate = parsedDateCache.get(m.date);
+        if (!parsedDate) {
+          parsedDate = parseDateParts(m.date, dateOrder);
+          parsedDateCache.set(m.date, parsedDate);
+        }
         if (!dailyMap.has(m.date)) {
-          const parsedDate = parseDateParts(m.date, dateOrder);
           dailyMap.set(m.date, {
             date: m.date,
             label: parsedDate.label,
@@ -1503,6 +1825,20 @@
           dailyMap.get(m.date).mediaCount++;
         }
       }
+
+      const msgHour = parseMessageHour(m.time);
+      const msgTs = parsedDate ? parsedDate.ts : Number.MAX_SAFE_INTEGER;
+      if (msgHour >= 0) hourCounts[msgHour]++;
+      if (msgTs < Number.MAX_SAFE_INTEGER) {
+        dowCounts[new Date(msgTs).getUTCDay()]++;
+      }
+      analyticsRecords.push({
+        ts: msgTs,
+        date: m.date || "",
+        hour: msgHour,
+        sender: senderName,
+        hasMedia: Boolean(cat)
+      });
 
       if (Array.isArray(m.reactions) && m.reactions.length > 0) {
         reactedMessagesCount++;
@@ -1549,6 +1885,24 @@
         participantsCount: d.senders.size
       }));
 
+    let peakHour = -1;
+    let peakHourCount = 0;
+    for (let h = 0; h < 24; h++) {
+      if (hourCounts[h] > peakHourCount) {
+        peakHourCount = hourCounts[h];
+        peakHour = h;
+      }
+    }
+    const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    let busiestDow = -1;
+    let busiestDowCount = 0;
+    for (let d = 0; d < 7; d++) {
+      if (dowCounts[d] > busiestDowCount) {
+        busiestDowCount = dowCounts[d];
+        busiestDow = d;
+      }
+    }
+
     return {
       totalMessages,
       systemMessages,
@@ -1560,7 +1914,12 @@
       reactionsCount,
       reactedMessagesCount,
       participants,
-      timeline
+      timeline,
+      analyticsRecords,
+      peakHour,
+      peakHourCount,
+      peakHourLabel: formatHourPeakCompact(peakHour),
+      busiestDayLabel: busiestDow >= 0 ? dayLabels[busiestDow] : ""
     };
   }
 
@@ -2484,12 +2843,78 @@
     if (mediaLine) {
       mediaLine.textContent = `${stats.media.images} images · ${stats.media.videos} videos · ${stats.media.voiceNotes} voice notes`;
     }
+    if (sidebarStatsPeak) {
+      if (stats.peakHourLabel || stats.busiestDayLabel) {
+        const parts = [];
+        if (stats.peakHourLabel) parts.push(`Peak ${stats.peakHourLabel}`);
+        if (stats.busiestDayLabel) parts.push(`Busiest ${stats.busiestDayLabel}`);
+        sidebarStatsPeak.textContent = parts.join(" · ");
+        sidebarStatsPeak.hidden = false;
+      } else {
+        sidebarStatsPeak.textContent = "";
+        sidebarStatsPeak.hidden = true;
+      }
+    }
+  }
+
+  let analyticsWidgetOpen = false;
+
+  function syncAnalyticsWidgetBtn() {
+    if (analyticsWidgetBtn) {
+      analyticsWidgetBtn.classList.toggle("active", analyticsWidgetOpen);
+      analyticsWidgetBtn.setAttribute("aria-pressed", String(analyticsWidgetOpen));
+    }
+  }
+
+  function renderInlineAnalyticsWidget(chat) {
+    if (!chatAnalyticsWidget || !chatAnalyticsMount) return;
+    if (!analyticsWidgetOpen || !chat) {
+      chatAnalyticsWidget.hidden = true;
+      if (window.ChatTimelineChart && window.ChatTimelineChart.unmountAnalytics) {
+        window.ChatTimelineChart.unmountAnalytics(chatAnalyticsMount);
+      }
+      syncAnalyticsWidgetBtn();
+      return;
+    }
+    const stats = computeChatStats(chat);
+    chatAnalyticsWidget.hidden = false;
+    syncAnalyticsWidgetBtn();
+    if (window.ChatTimelineChart && window.ChatTimelineChart.mountAnalytics) {
+      window.ChatTimelineChart.mountAnalytics(chatAnalyticsMount, {
+        chatId: chat.id,
+        records: stats.analyticsRecords,
+        participants: stats.participants,
+        compact: true,
+        onSelectDate: (dateStr) => jumpToDate(chat, dateStr),
+        onOpenFullStats: () => openStatsModal(),
+        onClose: () => toggleAnalyticsWidget(false)
+      });
+    }
+  }
+
+  function toggleAnalyticsWidget(forceState) {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) {
+      analyticsWidgetOpen = false;
+      renderInlineAnalyticsWidget(null);
+      return;
+    }
+    analyticsWidgetOpen = typeof forceState === "boolean" ? forceState : !analyticsWidgetOpen;
+    if (analyticsWidgetOpen) {
+      setMobileSidebarOpen(false);
+      closeMobileHeaderPanels();
+    }
+    renderInlineAnalyticsWidget(chat);
   }
 
   function unmountStatsTimeline() {
     const prevMount = $("statsTimelineMount");
     if (prevMount && window.ChatTimelineChart) {
       window.ChatTimelineChart.unmount(prevMount);
+    }
+    const prevAnalyticsMount = $("statsAnalyticsMount");
+    if (prevAnalyticsMount && window.ChatTimelineChart && window.ChatTimelineChart.unmountAnalytics) {
+      window.ChatTimelineChart.unmountAnalytics(prevAnalyticsMount);
     }
   }
 
@@ -2609,6 +3034,14 @@
 
       <section>
         <div class="stats-section-head">
+          <h3>Peak Hours &amp; Daily Activity Heatmap</h3>
+          <span class="stats-section-meta">Hourly peaks, daily calendar &amp; weekly rhythm</span>
+        </div>
+        <div id="statsAnalyticsMount"></div>
+      </section>
+
+      <section>
+        <div class="stats-section-head">
           <h3>Media Breakdown</h3>
           <span class="stats-section-meta">${formatNum(stats.media.total)} total items</span>
         </div>
@@ -2628,6 +3061,16 @@
     if (timelineMount && window.ChatTimelineChart) {
       window.ChatTimelineChart.mount(timelineMount, {
         data: stats.timeline,
+        onSelectDate: (dateStr) => jumpToDate(chat, dateStr)
+      });
+    }
+    const statsAnalyticsMount = $("statsAnalyticsMount");
+    if (statsAnalyticsMount && window.ChatTimelineChart && window.ChatTimelineChart.mountAnalytics) {
+      window.ChatTimelineChart.mountAnalytics(statsAnalyticsMount, {
+        chatId: chat.id,
+        records: stats.analyticsRecords,
+        participants: stats.participants,
+        compact: false,
         onSelectDate: (dateStr) => jumpToDate(chat, dateStr)
       });
     }
@@ -2716,6 +3159,7 @@
       msg.reactions.splice(idx, 1);
     } else {
       msg.reactions.push({ emoji, sender: actor, source: "user" });
+      playMessageSound("sent");
     }
 
     if (rowEl) {
@@ -3163,6 +3607,7 @@
   function toggleMessageStar(chat, msg, rowEl) {
     if (!chat || !msg || msg.system) return;
     msg.starred = !msg.starred;
+    if (msg.starred) playMessageSound("sent");
     persistChatStars(chat);
 
     const targetRow = rowEl || messagesEl.querySelector(`.row[data-msg-id="${CSS.escape(msg.id)}"]`);
@@ -3193,6 +3638,8 @@
       closeStarredExportModal();
       closeExportBackupModal();
     }
+    const prevOrder = getOrderedChats(chats).ordered;
+    const visualIdx = prevOrder.findIndex((c) => c.id === chatId);
     const [removed] = chats.splice(idx, 1);
     if (removed && removed.mediaMap) {
       for (const item of removed.mediaMap.values()) {
@@ -3200,7 +3647,9 @@
       }
     }
     if (activeId === chatId) {
-      activeId = chats[idx] ? chats[idx].id : (chats[idx - 1] ? chats[idx - 1].id : null);
+      const nextOrder = getOrderedChats(chats).ordered;
+      const fallback = nextOrder[visualIdx] || nextOrder[visualIdx - 1] || nextOrder[0] || null;
+      activeId = fallback ? fallback.id : null;
       searchInput.value = "";
       filterSelect.value = "all";
       if (senderFilterSelect) senderFilterSelect.value = "";
@@ -3361,6 +3810,7 @@
             };
             applySavedStars(newChat);
             applySavedTags(newChat);
+            applySavedPin(newChat);
             chats.push(newChat);
             activeId = id;
             updatedInfo = null;
@@ -3397,11 +3847,13 @@
         renderCompareModal();
       }
       if (updatedInfo && updatedInfo.delta > 0) {
+        playLatestMessageDirectionSound(newlyActive);
         showToast(
           `Updated "${updatedInfo.chat.name}" (+${formatNum(updatedInfo.delta)} new ${updatedInfo.delta === 1 ? "message" : "messages"})`,
           "success"
         );
       } else {
+        if (newlyActive) playLatestMessageDirectionSound(newlyActive);
         showToast(`Loaded ${loadedCount} ${loadedCount === 1 ? "chat backup" : "chat backups"} locally`, "success");
       }
     }
@@ -3682,6 +4134,7 @@
     };
     applySavedStars(demoChat, { defaultDemoStars: true });
     applySavedTags(demoChat, { defaultTags: ["work"] });
+    applySavedPin(demoChat);
     chats.push(demoChat);
     activeId = id;
     searchInput.value = "";
@@ -3690,6 +4143,7 @@
     setMobileSidebarOpen(false);
     renderSidebar();
     renderChat({ isNewLoad: true });
+    playLatestMessageDirectionSound(demoChat);
   }
 
   function renderSidebarTagBar() {
@@ -3767,10 +4221,22 @@
       return;
     }
 
-    for (const c of filteredChats) {
+    const { pinned: pinnedChats, regular: regularChats } = getOrderedChats(filteredChats);
+
+    const buildPinSvg = (filled) => `<svg width="13" height="13" viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>`;
+
+    const appendSectionHeader = (label, count) => {
+      const hdr = document.createElement("div");
+      hdr.className = "chat-list-section";
+      hdr.innerHTML = `<span>${escapeHtml(label)}</span><span class="chat-list-section-count">${count}</span>`;
+      chatList.appendChild(hdr);
+    };
+
+    const appendChatRow = (c) => {
       const primaryTag = getPrimaryTagDef(c);
+      const isPinned = Boolean(c.pinned);
       const div = document.createElement("div");
-      div.className = "chat-item" + (c.id === activeId ? " active" : "") + (primaryTag ? " has-tag-accent" : "");
+      div.className = "chat-item" + (c.id === activeId ? " active" : "") + (primaryTag ? " has-tag-accent" : "") + (isPinned ? " is-pinned" : "");
       if (primaryTag) {
         div.style.setProperty("--chat-tag-color", primaryTag.color);
       }
@@ -3801,7 +4267,7 @@
       };
       const last = c.messages[c.messages.length - 1];
       const msgCount = c.messages.filter((m) => !m.system).length;
-      main.innerHTML = `<div class="chat-name"></div><div class="chat-meta"><span>${formatNum(msgCount)} msgs · ${formatNum(c.mediaMap.size)} files</span><span>${last ? escapeHtml(last.date) : ""}</span></div>`;
+      main.innerHTML = `<div class="chat-name-row"><div class="chat-name"></div>${isPinned ? `<span class="chat-pin-indicator" title="Pinned chat" aria-label="Pinned">${buildPinSvg(true)}</span>` : ""}</div><div class="chat-meta"><span>${formatNum(msgCount)} msgs · ${formatNum(c.mediaMap.size)} files</span><span>${last ? escapeHtml(last.date) : ""}</span></div>`;
       main.querySelector(".chat-name").textContent = c.name;
 
       const chatTags = Array.isArray(c.tags) ? c.tags : [];
@@ -3822,6 +4288,18 @@
 
       const actionsWrap = document.createElement("div");
       actionsWrap.className = "chat-item-actions";
+
+      const pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.className = "chat-pin-btn" + (isPinned ? " is-pinned" : "");
+      pinBtn.title = isPinned ? `Unpin ${c.name}` : `Pin ${c.name} to top`;
+      pinBtn.setAttribute("aria-label", isPinned ? `Unpin ${c.name}` : `Pin ${c.name}`);
+      pinBtn.setAttribute("aria-pressed", String(isPinned));
+      pinBtn.innerHTML = buildPinSvg(isPinned);
+      pinBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleChatPin(c);
+      };
 
       const tagBtn = document.createElement("button");
       tagBtn.type = "button";
@@ -3846,13 +4324,23 @@
         removeChat(c.id);
       };
 
+      actionsWrap.appendChild(pinBtn);
       actionsWrap.appendChild(tagBtn);
       actionsWrap.appendChild(delBtn);
 
       div.appendChild(main);
       div.appendChild(actionsWrap);
       chatList.appendChild(div);
+    };
+
+    if (pinnedChats.length > 0) {
+      appendSectionHeader("Pinned", pinnedChats.length);
+      for (const c of pinnedChats) appendChatRow(c);
+      if (regularChats.length > 0) {
+        appendSectionHeader("All Chats", regularChats.length);
+      }
     }
+    for (const c of regularChats) appendChatRow(c);
   }
 
   function updateChatSubtitle(chat, shownCount, isFiltered) {
@@ -3883,6 +4371,7 @@
       messagesEl.hidden = true;
       emptyState.hidden = false;
       renderSidebarStats(null);
+      renderInlineAnalyticsWidget(null);
       renderVoicePlaylist(null);
       syncStarredFilterUI(null);
       updateJumpLatestVisibility();
@@ -3909,6 +4398,7 @@
     }
 
     renderSidebarStats(chat);
+    renderInlineAnalyticsWidget(chat);
     renderVoicePlaylist(chat);
     syncStarredFilterUI(chat);
     if (galleryModal && galleryModal.classList.contains("open")) {
@@ -3965,6 +4455,11 @@
   function stepSearchMatch(delta) {
     if (!searchMatchNodes.length) return;
     activateSearchMatch(searchMatchIdx + delta, true);
+    const target = searchMatchNodes[searchMatchIdx];
+    const row = target ? target.closest(".row") : null;
+    if (row) {
+      playMessageSound(row.classList.contains("out") ? "sent" : "received");
+    }
   }
 
   // Inline WhatsApp-style Voice Note Bubble Player with granular 0.75x – 2x speeds
@@ -6165,6 +6660,8 @@
 
   $("statsBtn").onclick = openStatsModal;
   $("sidebarStatsBtn").onclick = openStatsModal;
+  if (analyticsWidgetBtn) analyticsWidgetBtn.onclick = () => toggleAnalyticsWidget();
+  if (sidebarAnalyticsBtn) sidebarAnalyticsBtn.onclick = () => toggleAnalyticsWidget();
   if (sidebarExportPdfBtn) {
     sidebarExportPdfBtn.onclick = () => exportStatsPdf(chats.find((c) => c.id === activeId), sidebarExportPdfBtn);
   }
@@ -6716,6 +7213,7 @@
     };
     applySavedStars(compareDemo);
     applySavedTags(compareDemo, { defaultTags: ["work"] });
+    applySavedPin(compareDemo);
     chats.push(compareDemo);
     if (!activeId) activeId = id;
     if (!compareIdA) compareIdA = chats[0].id;
@@ -7284,17 +7782,41 @@
       }
       return;
     }
+    const isAnyModalOpen = () => Boolean(
+      modal.classList.contains("open") ||
+      statsModal.classList.contains("open") ||
+      wordCloudModal.classList.contains("open") ||
+      (compareModal && compareModal.classList.contains("open")) ||
+      (starredExportModal && starredExportModal.classList.contains("open")) ||
+      (exportBackupModal && exportBackupModal.classList.contains("open")) ||
+      (galleryModal && galleryModal.classList.contains("open")) ||
+      (shortcutsModal && shortcutsModal.classList.contains("open"))
+    );
+    if (!inEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const lowerKey = e.key.toLowerCase();
+      if (lowerKey === "m" && !isAnyModalOpen()) {
+        e.preventDefault();
+        toggleSoundMute();
+        return;
+      }
+      if (lowerKey === "p" && activeId && !isAnyModalOpen()) {
+        const active = chats.find((c) => c.id === activeId);
+        if (active) {
+          e.preventDefault();
+          toggleChatPin(active);
+          return;
+        }
+      }
+      if (lowerKey === "a" && activeId && !isAnyModalOpen()) {
+        e.preventDefault();
+        toggleAnalyticsWidget();
+        return;
+      }
+    }
     if (e.key === "?" && !inEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (shortcutsModal && shortcutsModal.classList.contains("open")) {
         closeShortcutsModal();
-      } else if (
-        !modal.classList.contains("open") &&
-        !statsModal.classList.contains("open") &&
-        !wordCloudModal.classList.contains("open") &&
-        !(compareModal && compareModal.classList.contains("open")) &&
-        !(starredExportModal && starredExportModal.classList.contains("open")) &&
-        !(galleryModal && galleryModal.classList.contains("open"))
-      ) {
+      } else if (!isAnyModalOpen()) {
         e.preventDefault();
         openShortcutsModal();
       }

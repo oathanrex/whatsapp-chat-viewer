@@ -76,6 +76,21 @@ html, body {
   font-size: 12px;
   font-weight: 800;
 }
+.brand-svg { border-radius: 8px; flex-shrink: 0; }
+.btn-link { background: transparent; color: var(--text); border: 1px solid var(--border); text-decoration: none; }
+.btn-link:hover { border-color: var(--accent); color: var(--accent); }
+.btn-coffee {
+  background: #ffdd00;
+  color: #111b21;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-coffee:hover { filter: brightness(0.95); }
+.guide-lead { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); }
+.guide-promo { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.guide-promo a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .privacy-pill {
   font-size: 11px;
   font-weight: 600;
@@ -326,7 +341,7 @@ mark { background: #ffd279; color: #111; border-radius: 2px; padding: 0 2px; }
 
 @media (max-width: 780px) {
   .mobile-only { display: inline-flex; }
-  .privacy-pill, #demoBtn { display: none; }
+  .privacy-pill, #demoBtn, .btn-link { display: none; }
   .app-shell { grid-template-columns: 1fr; }
   .sidebar { display: none; }
   .sidebar.open { display: flex; position: fixed; inset: 56px 0 0 0; z-index: 25; }

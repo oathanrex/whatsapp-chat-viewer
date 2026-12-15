@@ -148,8 +148,7 @@
           <button class="icon-btn mobile-action-btn" id="mobileSidebarThemeBtn" type="button" aria-label="Switch theme" title="Toggle theme">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           </button>
-          <button class="btn btn-primary btn-sm" id="mobileSidebarOpenBtn" type="button">+ Open</button>
-          <button class="icon-btn mobile-action-btn" id="mobileSidebarCloseBtn" type="button" aria-label="Return to chat" title="Return to chat" hidden>
+          <button class="icon-btn mobile-action-btn" id="mobileSidebarCloseBtn" type="button" aria-label="Close menu" title="Close menu">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -186,7 +185,12 @@
           </div>
         </div>
         <div class="sidebar-tag-bar" id="sidebarTagFilterBar" role="tablist" aria-label="Filter chats by tag" hidden></div>
-        <div class="chat-list" id="chatList"></div>
+        <div class="chat-list-stage">
+          <div class="chat-list" id="chatList"></div>
+          <button class="mobile-chats-fab mobile-only" id="mobileNewChatFab" type="button" aria-label="Open WhatsApp backup file" title="Open ZIP / TXT">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
         <div class="sidebar-stats" id="sidebarStats" hidden>
           <div class="sidebar-stats-head">
             <span class="sidebar-stats-title">Chat Summary</span>
@@ -199,6 +203,11 @@
             </div>
           </div>
           <div class="sidebar-stats-grid" id="sidebarStatsBody"></div>
+          <div class="sidebar-stats-media" id="sidebarStatsMedia"></div>
+          <button class="btn btn-sm sidebar-pdf-export-btn" id="sidebarExportPdfBtn" type="button" title="Export chat analytics, activity timeline, and participant breakdown charts as a clean PDF report">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+            <span data-btn-label>Export Analytics PDF</span>
+          </button>
         </div>
       </div>
 
@@ -249,9 +258,6 @@
 
         <div class="voice-track-list" id="voiceTrackList"></div>
       </div>
-      <button class="mobile-chats-fab mobile-only" id="mobileNewChatFab" type="button" aria-label="Open WhatsApp backup file" title="Open ZIP / TXT">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      </button>
     </aside>
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
     <div class="mobile-tools-backdrop" id="mobileToolsBackdrop" aria-hidden="true"></div>
@@ -268,7 +274,7 @@
               <h2 id="chatTitle">Chat</h2>
               <button class="autoscroll-status-pill" id="autoScrollStatusPill" type="button" aria-live="polite" title="Real-time auto-scroll to latest message is active — click to pause">
                 <span class="autoscroll-dot" aria-hidden="true"></span>
-                <span>Auto-scroll</span>
+                <span class="autoscroll-pill-label">Auto-scroll</span>
               </button>
               <div class="chat-header-tags" id="chatHeaderTags"></div>
             </div>
@@ -349,8 +355,12 @@
             <button class="btn btn-ghost btn-sm btn-toggle active" id="reactionsToggleBtn" type="button" aria-pressed="true" title="Show or hide emoji reaction tags">Reactions: On</button>
             <button class="btn btn-ghost btn-sm" id="statsBtn" type="button" title="View chat summary statistics &amp; activity timeline">Stats</button>
             <button class="btn btn-ghost btn-sm" id="wordCloudBtn" type="button" title="Visualize most frequently used words">Word Cloud</button>
-            <button class="btn btn-ghost btn-sm" id="exportTxtBtn" type="button" title="Export chat back to standard WhatsApp .txt format">Export TXT</button>
-            <button class="btn btn-ghost btn-sm" id="exportJsonBtn" type="button" title="Export loaded chat as structured JSON">Export JSON</button>
+            <button class="btn btn-ghost btn-sm btn-icon-label" id="exportDialogBtn" type="button" title="Export chat backup with format presets (Plain-Text, Markdown, Timestamped CSV, WhatsApp TXT, JSON)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Export Backup</span>
+            </button>
+            <button class="btn btn-ghost btn-sm" id="exportTxtBtn" type="button" title="Quick download standard WhatsApp .txt format">Export TXT</button>
+            <button class="btn btn-ghost btn-sm" id="exportJsonBtn" type="button" title="Quick download structured JSON">Export JSON</button>
             <button class="btn btn-ghost btn-sm" id="printBtn" type="button" title="Print or save as PDF">PDF</button>
           </div>
         </div>
@@ -537,13 +547,13 @@
             <span id="galleryVoiceZipLabel">Download OPUS ZIP</span>
           </button>
           <label class="ctrl-label" id="galleryExtWrap">
-            Ext:
+            <span class="gallery-ctrl-prefix">Ext:</span>
             <select id="galleryExtSelect" aria-label="Filter gallery by file extension">
               <option value="">All Extensions</option>
             </select>
           </label>
           <label class="ctrl-label">
-            Sender:
+            <span class="gallery-ctrl-prefix">Sender:</span>
             <select id="gallerySenderSelect" aria-label="Filter gallery by sender"></select>
           </label>
           <select id="gallerySortSelect" aria-label="Sort media order">
@@ -679,14 +689,73 @@
           <p class="stats-dialog-sub" id="starredExportSub"></p>
         </div>
         <div class="modal-head-actions">
-          <button class="btn btn-primary btn-sm" id="starredPdfBtn" type="button" title="Download starred messages as a formatted PDF document">Export PDF</button>
-          <button class="btn btn-ghost btn-sm" id="starredTxtBtn" type="button" title="Download clean plain-text summary list (.txt)">Summary (.txt)</button>
-          <button class="btn btn-ghost btn-sm" id="starredMdBtn" type="button" title="Download Markdown summary list (.md)">Markdown (.md)</button>
-          <button class="btn btn-ghost btn-sm" id="starredCopyBtn" type="button" title="Copy summary list to clipboard">Copy List</button>
+          <label class="export-inline-preset" for="starredPresetSelect">
+            <span class="sr-only">Starred export format preset</span>
+            <select id="starredPresetSelect" aria-label="Select starred export format preset">
+              <option value="pdf">PDF Document (.pdf)</option>
+              <option value="plain">Clean Plain-Text (.txt)</option>
+              <option value="markdown">Markdown (.md)</option>
+              <option value="csv">Timestamped CSV (.csv)</option>
+            </select>
+          </label>
+          <button class="btn btn-primary btn-sm" id="starredDownloadPresetBtn" type="button" title="Download starred messages in the selected format">Download PDF</button>
+          <button class="btn btn-ghost btn-sm" id="starredCopyBtn" type="button" title="Copy formatted starred messages to clipboard">Copy</button>
           <button class="btn btn-ghost btn-sm" id="starredExportClose" type="button" aria-label="Close starred export modal">Close</button>
         </div>
       </div>
       <div class="stats-dialog-body starred-export-body" id="starredExportBody"></div>
+    </div>
+  </div>
+
+  <div class="modal stats-overlay" id="exportBackupModal" role="dialog" aria-modal="true" aria-labelledby="exportBackupTitle">
+    <div class="stats-dialog export-backup-dialog" role="document">
+      <div class="stats-dialog-head">
+        <div>
+          <h2 id="exportBackupTitle">Export Chat Backup</h2>
+          <p class="stats-dialog-sub" id="exportBackupSub">Choose a backup preset to preview, copy, or download locally</p>
+        </div>
+        <div class="modal-head-actions">
+          <button class="btn btn-ghost btn-sm" id="exportBackupClose" type="button" aria-label="Close export dialog">Close</button>
+        </div>
+      </div>
+      <div class="export-preset-toolbar">
+        <label class="export-field">
+          <span>Format preset</span>
+          <select id="exportPresetSelect" aria-label="Select backup export format preset">
+            <option value="plain">Clean Plain-Text (.txt)</option>
+            <option value="markdown">Markdown (.md)</option>
+            <option value="csv">Timestamped CSV (.csv)</option>
+            <option value="whatsapp">WhatsApp Standard (.txt)</option>
+            <option value="json">Structured JSON (.json)</option>
+          </select>
+        </label>
+        <label class="export-field">
+          <span>Message scope</span>
+          <select id="exportScopeSelect" aria-label="Select which messages to include">
+            <option value="all">All messages in chat</option>
+            <option value="filtered">Current filtered view</option>
+            <option value="starred">Starred messages only</option>
+          </select>
+        </label>
+        <label class="export-check-field">
+          <input type="checkbox" id="exportIncludeMetaCheck" checked />
+          <span>Include stars &amp; reactions</span>
+        </label>
+      </div>
+      <div class="stats-dialog-body export-backup-body">
+        <div class="export-meta-strip" id="exportPresetMeta"></div>
+        <div class="export-preview-wrap">
+          <div class="export-preview-head">
+            <span id="exportPreviewFileName">chat-backup.txt</span>
+            <span class="export-preview-badge" id="exportPreviewBadge">Live preview</span>
+          </div>
+          <pre class="export-preview-code" id="exportPreviewCode"></pre>
+        </div>
+      </div>
+      <div class="export-dialog-foot">
+        <button class="btn btn-ghost btn-sm" id="exportCopyBtn" type="button">Copy Output</button>
+        <button class="btn btn-primary btn-sm" id="exportDownloadBtn" type="button">Download .txt</button>
+      </div>
     </div>
   </div>
 

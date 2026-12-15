@@ -425,18 +425,81 @@ export async function exportPdfReport(stats, chat, topWords = [], chartHostEl = 
 
   y += 4;
 
-  // Top Active Participants Table
-  ensureSpace(26);
+  // Top Active Participants Breakdown Chart & Table
+  const topChartList = (stats.participants || []).slice(0, 8);
+  const participantPalette = [
+    [0, 128, 105],   // Emerald
+    [14, 165, 233],  // Sky
+    [139, 92, 246],  // Violet
+    [245, 158, 11],  // Amber
+    [236, 72, 153],  // Pink
+    [20, 184, 166],  // Teal
+    [99, 102, 241],  // Indigo
+    [239, 68, 68]    // Coral
+  ];
+
+  ensureSpace(topChartList.length > 0 ? Math.min(82, 26 + topChartList.length * 7.2) : 26);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11.5);
   doc.setTextColor(17, 27, 33);
-  doc.text("Top Active Participants", margin, y);
+  doc.text("Participant Breakdown", margin, y);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`${stats.participants.length} total`, pageW - margin, y, { align: "right" });
+  doc.text(`${stats.participants.length} active ${stats.participants.length === 1 ? "participant" : "participants"}`, pageW - margin, y, { align: "right" });
   y += 4.5;
 
+  if (topChartList.length > 0 && stats.totalMessages > 0) {
+    // Proportional stacked share bar across top participants
+    let segX = margin;
+    const totalW = contentW;
+    doc.setFillColor(226, 232, 240);
+    doc.roundedRect(margin, y, totalW, 4.2, 1.5, 1.5, "F");
+    topChartList.forEach((p, idx) => {
+      const ratio = p.count / stats.totalMessages;
+      const segW = Math.max(0, ratio * totalW);
+      if (segW < 0.6) return;
+      const [r, g, b] = participantPalette[idx % participantPalette.length];
+      doc.setFillColor(r, g, b);
+      doc.rect(segX, y, Math.min(segW, margin + totalW - segX), 4.2, "F");
+      segX += segW;
+    });
+    y += 7.5;
+
+    // Horizontal participant breakdown bar chart (top 8)
+    const maxPCount = Math.max(1, topChartList[0].count || 1);
+    const pBarX = margin + 42;
+    const pBarMaxW = contentW - 72;
+
+    topChartList.forEach((p, idx) => {
+      ensureSpace(7.5);
+      const [r, g, b] = participantPalette[idx % participantPalette.length];
+      doc.setFillColor(r, g, b);
+      doc.circle(margin + 1.8, y + 2.2, 1.4, "F");
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.3);
+      doc.setTextColor(30, 41, 59);
+      doc.text(asciiSafe(p.name).slice(0, 20), margin + 5, y + 3.1);
+
+      doc.setFillColor(235, 240, 244);
+      doc.roundedRect(pBarX, y + 0.7, pBarMaxW, 3.2, 1.2, 1.2, "F");
+      if (p.count > 0) {
+        const fillW = Math.max(2.5, (p.count / maxPCount) * pBarMaxW);
+        doc.setFillColor(r, g, b);
+        doc.roundedRect(pBarX, y + 0.7, fillW, 3.2, 1.2, 1.2, "F");
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.2);
+      doc.setTextColor(17, 27, 33);
+      doc.text(`${Number(p.count).toLocaleString()} (${p.pct}%)`, pageW - margin, y + 3.1, { align: "right" });
+      y += 6.6;
+    });
+    y += 3.5;
+  }
+
+  ensureSpace(20);
   const drawParticipantHeader = () => {
     doc.setFillColor(241, 245, 249);
     doc.rect(margin, y, contentW, 6.5, "F");

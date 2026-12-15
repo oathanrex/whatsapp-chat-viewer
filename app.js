@@ -34,12 +34,13 @@
   const chatList = $("chatList");
   const sidebarStats = $("sidebarStats");
   const sidebarStatsBody = $("sidebarStatsBody");
+  const sidebarStatsMedia = $("sidebarStatsMedia");
+  const sidebarExportPdfBtn = $("sidebarExportPdfBtn");
   const chatHeader = $("chatHeader");
   const chatControls = $("chatControls");
   const mobileSheetHead = $("mobileSheetHead");
   const mobileSheetCloseBtn = $("mobileSheetCloseBtn");
   const mobileSidebarThemeBtn = $("mobileSidebarThemeBtn");
-  const mobileSidebarOpenBtn = $("mobileSidebarOpenBtn");
   const mobileSidebarCloseBtn = $("mobileSidebarCloseBtn");
   const mobileNewChatFab = $("mobileNewChatFab");
   const chatAvatar = $("chatAvatar");
@@ -95,10 +96,22 @@
   const starredExportModal = $("starredExportModal");
   const starredExportSub = $("starredExportSub");
   const starredExportBody = $("starredExportBody");
-  const starredPdfBtn = $("starredPdfBtn");
-  const starredTxtBtn = $("starredTxtBtn");
-  const starredMdBtn = $("starredMdBtn");
+  const starredPresetSelect = $("starredPresetSelect");
+  const starredDownloadPresetBtn = $("starredDownloadPresetBtn");
   const starredCopyBtn = $("starredCopyBtn");
+  const exportDialogBtn = $("exportDialogBtn");
+  const exportBackupModal = $("exportBackupModal");
+  const exportBackupSub = $("exportBackupSub");
+  const exportBackupClose = $("exportBackupClose");
+  const exportPresetSelect = $("exportPresetSelect");
+  const exportScopeSelect = $("exportScopeSelect");
+  const exportIncludeMetaCheck = $("exportIncludeMetaCheck");
+  const exportPresetMeta = $("exportPresetMeta");
+  const exportPreviewFileName = $("exportPreviewFileName");
+  const exportPreviewBadge = $("exportPreviewBadge");
+  const exportPreviewCode = $("exportPreviewCode");
+  const exportCopyBtn = $("exportCopyBtn");
+  const exportDownloadBtn = $("exportDownloadBtn");
   const chatReadProgress = $("chatReadProgress");
   const chatReadProgressBar = $("chatReadProgressBar");
   const dropOverlay = $("dropOverlay");
@@ -429,7 +442,10 @@
     const sidebarOpen = Boolean(sidebar && sidebar.classList.contains("open"));
     document.body.classList.toggle("mobile-chat-active", isMobile && hasChat && !sidebarOpen);
     if (mobileSidebarCloseBtn) {
-      mobileSidebarCloseBtn.hidden = !hasChat;
+      mobileSidebarCloseBtn.hidden = false;
+      const closeLabel = hasChat ? "Return to chat" : "Close menu";
+      mobileSidebarCloseBtn.title = closeLabel;
+      mobileSidebarCloseBtn.setAttribute("aria-label", closeLabel);
     }
   }
 
@@ -686,6 +702,7 @@
       (shortcutsModal && shortcutsModal.classList.contains("open")) ||
       (compareModal && compareModal.classList.contains("open")) ||
       (starredExportModal && starredExportModal.classList.contains("open")) ||
+      (exportBackupModal && exportBackupModal.classList.contains("open")) ||
       (galleryModal && galleryModal.classList.contains("open"));
     document.body.style.overflow = anyOpen ? "hidden" : "";
   }
@@ -1788,6 +1805,7 @@
     closeGalleryModal();
     closeCompareModal();
     closeStarredExportModal();
+    closeExportBackupModal();
     const prevVal = wcParticipantSelect.value;
     wcParticipantSelect.innerHTML = `<option value="">All Participants</option>` +
       chat.senders.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
@@ -2033,6 +2051,364 @@
     }
   }
 
+  // =========================================================================
+  // Export Chat Backup Dialog with Format Presets (Plain-Text, Markdown, CSV, WhatsApp TXT, JSON)
+  // =========================================================================
+  const EXPORT_PRESET_STORAGE_KEY = "wa_viewer_export_preset_v1";
+
+  function csvSafeCell(value) {
+    let s = String(value == null ? "" : value).replace(/\r\n?/g, "\n");
+    if (/^[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+    }
+    if (/[",\n]/.test(s)) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  }
+
+  function safeSlug(name) {
+    return (String(name || "whatsapp-chat"))
+      .replace(/[^a-z0-9_\-]+/gi, "-")
+      .replace(/^-+|-+$/g, "")
+      .toLowerCase() || "whatsapp-chat";
+  }
+
+  function getScopedExportMessages(chat, scope) {
+    const all = Array.isArray(chat && chat.messages) ? chat.messages : [];
+    if (scope === "starred") {
+      return all.filter((m) => !m.system && m.starred);
+    }
+    if (scope === "filtered") {
+      const q = (searchInput && searchInput.value ? searchInput.value.trim().toLowerCase() : "");
+      const filter = filterSelect ? filterSelect.value : "all";
+      const senderFilter = senderFilterSelect ? senderFilterSelect.value : "";
+      return all.filter((m) => {
+        if (m.system) return !q && filter === "all" && !senderFilter;
+        if (senderFilter && m.sender !== senderFilter) return false;
+        const attName = extractAttachmentName(m.body);
+        const media = attName ? resolveMedia(chat, attName) : null;
+        if (filter === "starred" && !m.starred) return false;
+        if (filter === "media" && !media && !attName) return false;
+        if (filter === "links" && !/https?:\/\//i.test(m.body)) return false;
+        if (filter === "reactions" && (!m.reactions || m.reactions.length === 0)) return false;
+        if (q) {
+          const hay = `${m.sender || ""} ${m.body || ""} ${attName || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+    return all;
+  }
+
+  function formatChatCleanPlainText(chat, msgs, includeMeta) {
+    const lines = [];
+    const userCount = msgs.filter((m) => !m.system).length;
+    lines.push(`WhatsApp Chat Export: ${chat.name}`);
+    lines.push(`Messages: ${formatNum(userCount)} | Exported: ${new Date().toLocaleString()}`);
+    lines.push("=".repeat(56));
+    let lastDate = null;
+    for (const m of msgs) {
+      const d = (m.date || "").trim() || "Undated";
+      if (d !== lastDate) {
+        lines.push("");
+        lines.push(`--- ${d} ---`);
+        lastDate = d;
+      }
+      if (m.system) {
+        lines.push(`[${m.time || ""}] * ${String(m.body || "").replace(/\r\n?/g, "\n")}`);
+        continue;
+      }
+      const attName = extractAttachmentName(m.body);
+      const cleanBody = attName ? stripAttachmentMeta(m.body) : m.body;
+      const starMark = includeMeta && m.starred ? " ★" : "";
+      const attNote = attName ? ` [Attachment: ${attName}]` : "";
+      const bodyPart = String(cleanBody || "").replace(/\r\n?/g, "\n").trim();
+      lines.push(`[${m.time || ""}] ${m.sender || "Unknown"}${starMark}: ${bodyPart}${attNote}`.trimEnd());
+      if (includeMeta && m.reactions && m.reactions.length > 0) {
+        const grouped = groupReactions(m.reactions).map((g) => (g.count > 1 ? `${g.emoji}×${g.count}` : g.emoji)).join(" ");
+        lines.push(`    Reactions: ${grouped}`);
+      }
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  function formatChatMarkdown(chat, msgs, includeMeta) {
+    const lines = [];
+    const userCount = msgs.filter((m) => !m.system).length;
+    lines.push(`# ${chat.name}`);
+    lines.push("");
+    lines.push(`> Exported from WhatsApp Chat Viewer · **${formatNum(userCount)}** messages · ${new Date().toLocaleDateString()}`);
+    let lastDate = null;
+    for (const m of msgs) {
+      const d = (m.date || "").trim() || "Undated";
+      if (d !== lastDate) {
+        lines.push("");
+        lines.push(`## ${d}`);
+        lines.push("");
+        lastDate = d;
+      }
+      if (m.system) {
+        lines.push(`- _${String(m.body || "").replace(/\r\n?/g, " ").trim()}_ (\`${m.time || ""}\`)`);
+        continue;
+      }
+      const attName = extractAttachmentName(m.body);
+      const cleanBody = attName ? stripAttachmentMeta(m.body) : m.body;
+      const starMark = includeMeta && m.starred ? " ★" : "";
+      const textLines = String(cleanBody || "").replace(/\r\n?/g, "\n").trim().split("\n");
+      const firstLine = textLines[0] || "";
+      const attBadge = attName ? ` _📎 \`${attName}\`_` : "";
+      lines.push(`- **${m.sender || "Unknown"}** \`${m.time || ""}\`${starMark}${firstLine ? ` — ${firstLine}` : ""}${attBadge}`);
+      for (let i = 1; i < textLines.length; i++) {
+        lines.push(`  > ${textLines[i]}`);
+      }
+      if (includeMeta && m.reactions && m.reactions.length > 0) {
+        const grouped = groupReactions(m.reactions).map((g) => (g.count > 1 ? `${g.emoji} ×${g.count}` : g.emoji)).join(" · ");
+        lines.push(`  - _Reactions:_ ${grouped}`);
+      }
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  function formatChatTimestampedCsv(chat, msgs, includeMeta) {
+    const header = includeMeta
+      ? ["Date", "Time", "Sender", "Type", "Message", "Attachment", "Starred", "Reactions"]
+      : ["Date", "Time", "Sender", "Type", "Message", "Attachment"];
+    const rows = [header.join(",")];
+    for (const m of msgs) {
+      const attName = m.system ? "" : (extractAttachmentName(m.body) || "");
+      const media = attName ? resolveMedia(chat, attName) : null;
+      const cleanBody = attName ? stripAttachmentMeta(m.body) : (m.body || "");
+      let msgType = m.system ? "system" : "text";
+      if (!m.system && (media || attName)) {
+        const mime = media ? media.mime : "";
+        if (mime.startsWith("image/")) msgType = "image";
+        else if (mime.startsWith("video/")) msgType = "video";
+        else if (mime.startsWith("audio/")) msgType = "voice";
+        else msgType = "document";
+      }
+      const baseCols = [
+        csvSafeCell(m.date || ""),
+        csvSafeCell(m.time || ""),
+        csvSafeCell(m.system ? "System" : (m.sender || "Unknown")),
+        csvSafeCell(msgType),
+        csvSafeCell(String(cleanBody || "").trim()),
+        csvSafeCell(attName)
+      ];
+      if (includeMeta) {
+        const reactStr = (m.reactions || []).map((r) => `${r.emoji} (${r.sender})`).join("; ");
+        baseCols.push(csvSafeCell(m.starred ? "Yes" : "No"));
+        baseCols.push(csvSafeCell(reactStr));
+      }
+      rows.push(baseCols.join(","));
+    }
+    return "\uFEFF" + rows.join("\r\n") + "\r\n";
+  }
+
+  function buildBackupExportData(chat, preset, scope, includeMeta) {
+    const msgs = getScopedExportMessages(chat, scope);
+    const slug = safeSlug(chat.name);
+    const scopeSuffix = scope === "all" ? "" : `-${scope}`;
+    const userCount = msgs.filter((m) => !m.system).length;
+
+    if (preset === "markdown") {
+      return {
+        content: formatChatMarkdown(chat, msgs, includeMeta),
+        ext: "md",
+        mime: "text/markdown;charset=utf-8",
+        fileName: `${slug}${scopeSuffix}.md`,
+        label: "Markdown (.md)",
+        msgCount: userCount,
+        rowCount: msgs.length
+      };
+    }
+    if (preset === "csv") {
+      return {
+        content: formatChatTimestampedCsv(chat, msgs, includeMeta),
+        ext: "csv",
+        mime: "text/csv;charset=utf-8",
+        fileName: `${slug}${scopeSuffix}-timestamped.csv`,
+        label: "Timestamped CSV (.csv)",
+        msgCount: userCount,
+        rowCount: msgs.length
+      };
+    }
+    if (preset === "whatsapp") {
+      const subChat = { ...chat, messages: msgs };
+      return {
+        content: formatChatAsWhatsAppTxt(subChat),
+        ext: "txt",
+        mime: "text/plain;charset=utf-8",
+        fileName: `WhatsApp Chat with ${slug}${scopeSuffix}.txt`,
+        label: "WhatsApp Standard (.txt)",
+        msgCount: userCount,
+        rowCount: msgs.length
+      };
+    }
+    if (preset === "json") {
+      const subChat = { ...chat, messages: msgs };
+      const { payload } = buildStructuredChatPayload(subChat);
+      return {
+        content: JSON.stringify(payload, null, 2) + "\n",
+        ext: "json",
+        mime: "application/json;charset=utf-8",
+        fileName: `${slug}${scopeSuffix}-backup.json`,
+        label: "Structured JSON (.json)",
+        msgCount: userCount,
+        rowCount: msgs.length
+      };
+    }
+    return {
+      content: formatChatCleanPlainText(chat, msgs, includeMeta),
+      ext: "txt",
+      mime: "text/plain;charset=utf-8",
+      fileName: `${slug}${scopeSuffix}-clean.txt`,
+      label: "Clean Plain-Text (.txt)",
+      msgCount: userCount,
+      rowCount: msgs.length
+    };
+  }
+
+  function renderExportBackupPreview() {
+    if (!exportBackupModal || !exportPreviewCode) return;
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) {
+      closeExportBackupModal();
+      return;
+    }
+    const preset = exportPresetSelect ? exportPresetSelect.value : "plain";
+    const scope = exportScopeSelect ? exportScopeSelect.value : "all";
+    const includeMeta = exportIncludeMetaCheck ? exportIncludeMetaCheck.checked : true;
+    safeSetStorage(EXPORT_PRESET_STORAGE_KEY, preset);
+
+    if (exportIncludeMetaCheck) {
+      const metaApplicable = preset === "plain" || preset === "markdown" || preset === "csv";
+      exportIncludeMetaCheck.disabled = !metaApplicable;
+    }
+
+    const result = buildBackupExportData(chat, preset, scope, includeMeta);
+    const bytes = new Blob([result.content]).size;
+    const allLines = result.content.replace(/^\uFEFF/, "").split(/\r?\n/);
+    const maxPreviewLines = 90;
+    const truncated = allLines.length > maxPreviewLines;
+
+    if (exportBackupSub) {
+      exportBackupSub.textContent = `${chat.name} · ${result.label}`;
+    }
+    if (exportPresetMeta) {
+      exportPresetMeta.innerHTML = `
+        <span><strong>${formatNum(result.msgCount)}</strong> ${result.msgCount === 1 ? "message" : "messages"}</span>
+        <span><strong>${formatNum(allLines.length)}</strong> lines</span>
+        <span>Est. size: <strong>${formatBytes(bytes)}</strong></span>
+      `;
+    }
+    if (exportPreviewFileName) {
+      exportPreviewFileName.textContent = result.fileName;
+    }
+    if (exportPreviewBadge) {
+      exportPreviewBadge.textContent = result.rowCount === 0
+        ? "No matching messages"
+        : (truncated ? `Preview: first ${maxPreviewLines} of ${formatNum(allLines.length)} lines` : "Full preview");
+    }
+    exportPreviewCode.textContent = result.rowCount === 0
+      ? "No messages match this scope. Try switching Message scope to \"All messages in chat\"."
+      : (truncated ? allLines.slice(0, maxPreviewLines).join("\n") + `\n\n… (${formatNum(allLines.length - maxPreviewLines)} more lines included in download)` : result.content.replace(/^\uFEFF/, ""));
+
+    const disabled = result.rowCount === 0;
+    if (exportDownloadBtn) {
+      exportDownloadBtn.disabled = disabled;
+      exportDownloadBtn.textContent = `Download .${result.ext}`;
+    }
+    if (exportCopyBtn) {
+      exportCopyBtn.disabled = disabled;
+    }
+  }
+
+  function openExportBackupModal(defaultPreset) {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) {
+      showToast("Load a chat first to export a backup.", "error");
+      return;
+    }
+    closeDateJumper();
+    closeReactionPicker();
+    closeMessageMenu();
+    closeStatsModal();
+    closeWordCloudModal();
+    closeGalleryModal();
+    closeCompareModal();
+    closeStarredExportModal();
+
+    if (exportPresetSelect) {
+      const saved = defaultPreset || safeGetStorage(EXPORT_PRESET_STORAGE_KEY, "plain");
+      if (["plain", "markdown", "csv", "whatsapp", "json"].includes(saved)) {
+        exportPresetSelect.value = saved;
+      }
+    }
+    if (exportScopeSelect) {
+      const hasActiveFilter = Boolean(
+        (searchInput && searchInput.value.trim()) ||
+        (filterSelect && filterSelect.value !== "all") ||
+        (senderFilterSelect && senderFilterSelect.value)
+      );
+      exportScopeSelect.value = hasActiveFilter ? "filtered" : "all";
+    }
+    renderExportBackupPreview();
+    if (exportBackupModal) {
+      exportBackupModal.classList.add("open");
+      syncBodyScrollLock();
+      if (exportPresetSelect) exportPresetSelect.focus();
+    }
+  }
+
+  function closeExportBackupModal() {
+    if (!exportBackupModal) return;
+    exportBackupModal.classList.remove("open");
+    syncBodyScrollLock();
+  }
+
+  function downloadActiveExportPreset() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    const preset = exportPresetSelect ? exportPresetSelect.value : "plain";
+    const scope = exportScopeSelect ? exportScopeSelect.value : "all";
+    const includeMeta = exportIncludeMetaCheck ? exportIncludeMetaCheck.checked : true;
+    const result = buildBackupExportData(chat, preset, scope, includeMeta);
+    if (!result.rowCount) {
+      showToast("No messages to export in this scope.", "error");
+      return;
+    }
+    try {
+      const blob = new Blob([result.content], { type: result.mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = result.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(`Exported ${result.fileName} (${formatNum(result.msgCount)} messages)`, "success");
+    } catch (err) {
+      showToast(`Export failed: ${err.message || "Unexpected error"}`, "error");
+    }
+  }
+
+  async function copyActiveExportPreset() {
+    const chat = chats.find((c) => c.id === activeId);
+    if (!chat) return;
+    const preset = exportPresetSelect ? exportPresetSelect.value : "plain";
+    const scope = exportScopeSelect ? exportScopeSelect.value : "all";
+    const includeMeta = exportIncludeMetaCheck ? exportIncludeMetaCheck.checked : true;
+    const result = buildBackupExportData(chat, preset, scope, includeMeta);
+    if (!result.rowCount) {
+      showToast("No messages to copy in this scope.", "error");
+      return;
+    }
+    await copyTextToClipboard(result.content.replace(/^\uFEFF/, ""), `Copied ${result.label} (${formatNum(result.msgCount)} messages)`);
+  }
+
   function exportStatsCsv(chat) {
     if (!chat) {
       showToast("Load a chat first to export a CSV report.", "error");
@@ -2052,7 +2428,9 @@
     }
   }
 
+  let isExportingStatsPdf = false;
   async function exportStatsPdf(chat, triggerBtn) {
+    if (isExportingStatsPdf) return;
     if (!chat) {
       showToast("Load a chat first to export a PDF report.", "error");
       return;
@@ -2061,24 +2439,23 @@
       showToast("PDF report exporter is still loading. Please try again.", "error");
       return;
     }
-    const prevLabel = triggerBtn ? triggerBtn.textContent : "";
-    if (triggerBtn) {
-      triggerBtn.disabled = true;
-      triggerBtn.textContent = "Generating…";
-    }
+    isExportingStatsPdf = true;
+    const labelTarget = triggerBtn ? (triggerBtn.querySelector("[data-btn-label]") || triggerBtn) : null;
+    const prevLabel = labelTarget ? labelTarget.textContent : "";
+    if (triggerBtn) triggerBtn.disabled = true;
+    if (labelTarget) labelTarget.textContent = "Generating PDF…";
     try {
       const stats = computeChatStats(chat);
       const topWords = computeWordFrequencies(chat, { minLen: 3, filterStopWords: true, limit: 20 }).words;
-      const chartHost = $("statsTimelineMount");
+      const chartHost = (statsModal && statsModal.classList.contains("open")) ? $("statsTimelineMount") : null;
       const fileName = await window.ChatReportExporter.exportPdfReport(stats, chat, topWords, chartHost);
-      showToast(`Downloaded ${fileName} with activity chart`, "success");
+      showToast(`Downloaded ${fileName} with analytics & participant charts`, "success");
     } catch (err) {
       showToast(`PDF export failed: ${err.message || "Unexpected error"}`, "error");
     } finally {
-      if (triggerBtn) {
-        triggerBtn.disabled = false;
-        triggerBtn.textContent = prevLabel || "Export PDF";
-      }
+      isExportingStatsPdf = false;
+      if (triggerBtn) triggerBtn.disabled = false;
+      if (labelTarget) labelTarget.textContent = prevLabel || "Export PDF";
     }
   }
 
@@ -2103,13 +2480,10 @@
         <span class="sidebar-stat-lbl">Participants</span>
       </div>
     `;
-    let mediaLine = sidebarStats.querySelector(".sidebar-stats-media");
-    if (!mediaLine) {
-      mediaLine = document.createElement("div");
-      mediaLine.className = "sidebar-stats-media";
-      sidebarStats.appendChild(mediaLine);
+    const mediaLine = sidebarStatsMedia || sidebarStats.querySelector(".sidebar-stats-media");
+    if (mediaLine) {
+      mediaLine.textContent = `${stats.media.images} images · ${stats.media.videos} videos · ${stats.media.voiceNotes} voice notes`;
     }
-    mediaLine.textContent = `${stats.media.images} images · ${stats.media.videos} videos · ${stats.media.voiceNotes} voice notes`;
   }
 
   function unmountStatsTimeline() {
@@ -2281,9 +2655,15 @@
     }
   }
 
+  let statsUnmountTimer = null;
+
   function openStatsModal() {
     const chat = chats.find((c) => c.id === activeId);
     if (!chat) return;
+    if (statsUnmountTimer) {
+      clearTimeout(statsUnmountTimer);
+      statsUnmountTimer = null;
+    }
     showAllParticipants = false;
     closeDateJumper();
     closeReactionPicker();
@@ -2292,6 +2672,7 @@
     closeGalleryModal();
     closeCompareModal();
     closeStarredExportModal();
+    closeExportBackupModal();
     statsModal.classList.add("open");
     syncBodyScrollLock();
     renderStatsModal(chat);
@@ -2299,9 +2680,15 @@
   }
 
   function closeStatsModal() {
-    unmountStatsTimeline();
     statsModal.classList.remove("open");
     syncBodyScrollLock();
+    if (statsUnmountTimer) clearTimeout(statsUnmountTimer);
+    statsUnmountTimer = setTimeout(() => {
+      statsUnmountTimer = null;
+      if (!statsModal.classList.contains("open")) {
+        unmountStatsTimeline();
+      }
+    }, 250);
   }
 
   // Interactive Emoji Reactions Helpers
@@ -2349,7 +2736,8 @@
   }
 
   function renderRowReactions(chat, msg, rowEl) {
-    let bar = rowEl.querySelector(".reactions-bar");
+    const host = rowEl.querySelector(".bubble-wrap") || rowEl;
+    let bar = host.querySelector(".reactions-bar");
     const groups = groupReactions(msg.reactions);
     if (!groups.length) {
       if (bar) bar.remove();
@@ -2361,7 +2749,7 @@
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "reactions-bar";
-      rowEl.appendChild(bar);
+      host.appendChild(bar);
     }
     bar.innerHTML = "";
     const actor = chat.me || "You";
@@ -2565,7 +2953,45 @@
     const viewIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
     const linkIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
     const micIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
-    const reactIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`;
+
+    // WhatsApp-authentic quick emoji reaction bar right at the top of the message dropdown
+    const reactBar = document.createElement("div");
+    reactBar.className = "msg-menu-react-bar";
+    reactBar.setAttribute("role", "group");
+    reactBar.setAttribute("aria-label", "Quick emoji reactions");
+    const actor = chat.me || "You";
+    for (const emoji of QUICK_EMOJIS) {
+      const rBtn = document.createElement("button");
+      rBtn.type = "button";
+      const isSelected = (msg.reactions || []).some((r) => r.emoji === emoji && r.sender === actor);
+      rBtn.className = "msg-menu-react-btn" + (isSelected ? " selected" : "");
+      rBtn.textContent = emoji;
+      rBtn.title = `${isSelected ? "Remove" : "React with"} ${emoji}`;
+      rBtn.setAttribute("aria-pressed", String(isSelected));
+      rBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (!showReactions) {
+          showReactions = true;
+          safeSetStorage("wa_viewer_show_reactions", "true");
+          syncReactionsToggleUI();
+        }
+        toggleReaction(chat, msg, emoji, rowEl);
+        closeMessageMenu();
+      };
+      reactBar.appendChild(rBtn);
+    }
+    menu.appendChild(reactBar);
+
+    const reactSep = document.createElement("div");
+    reactSep.className = "msg-menu-sep";
+    menu.appendChild(reactSep);
+
+    addBtnItem(
+      createStarSvg(15, Boolean(msg.starred)),
+      msg.starred ? "Unstar message" : "Star message",
+      () => toggleMessageStar(chat, msg, rowEl),
+      { cls: msg.starred ? "starred" : "" }
+    );
 
     if (copyPayload) {
       addBtnItem(copyIcon, cleanText ? "Copy message" : "Copy file name", () => {
@@ -2600,39 +3026,27 @@
       });
     }
 
-    const sep = document.createElement("div");
-    sep.className = "msg-menu-sep";
-    menu.appendChild(sep);
-
-    addBtnItem(
-      createStarSvg(15, Boolean(msg.starred)),
-      msg.starred ? "Unstar message" : "Star message",
-      () => toggleMessageStar(chat, msg, rowEl),
-      { cls: msg.starred ? "starred" : "" }
-    );
-
-    addBtnItem(reactIcon, "React", () => {
-      const reactAnchor = (rowEl && rowEl.querySelector(".react-trigger")) || triggerBtn;
-      openReactionPicker(chat, msg, rowEl, reactAnchor);
-    });
-
     document.body.appendChild(menu);
-    triggerBtn.classList.add("open");
+    if (triggerBtn) triggerBtn.classList.add("open");
 
-    const rect = triggerBtn.getBoundingClientRect();
+    const anchorEl = triggerBtn || (rowEl && rowEl.querySelector(".bubble")) || rowEl;
+    const rect = anchorEl.getBoundingClientRect();
     const mRect = menu.getBoundingClientRect();
+    let openedAbove = false;
     let top = rect.bottom + 6;
     if (top + mRect.height > window.innerHeight - 12) {
       top = Math.max(12, rect.top - mRect.height - 6);
+      openedAbove = true;
     }
     let left = rect.right - mRect.width;
     if (left < 10) left = Math.min(window.innerWidth - mRect.width - 10, rect.left);
     left = Math.max(10, Math.min(window.innerWidth - mRect.width - 10, left));
+    menu.style.transformOrigin = openedAbove ? "bottom right" : "top right";
     menu.style.top = `${Math.round(top)}px`;
     menu.style.left = `${Math.round(left)}px`;
 
     const onOutside = (e) => {
-      if (!menu.contains(e.target) && !triggerBtn.contains(e.target)) closeMessageMenu();
+      if (!menu.contains(e.target) && (!triggerBtn || !triggerBtn.contains(e.target))) closeMessageMenu();
     };
     const onScroll = () => closeMessageMenu();
     setTimeout(() => {
@@ -2643,7 +3057,7 @@
 
     openMsgMenuCleanup = () => {
       menu.remove();
-      triggerBtn.classList.remove("open");
+      if (triggerBtn) triggerBtn.classList.remove("open");
       document.removeEventListener("click", onOutside);
       messagesEl.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
@@ -2722,13 +3136,6 @@
 
   function updateRowStarUI(rowEl, msg) {
     if (!rowEl) return;
-    const btn = rowEl.querySelector(".star-trigger");
-    if (btn) {
-      btn.classList.toggle("starred", Boolean(msg.starred));
-      btn.setAttribute("aria-pressed", String(Boolean(msg.starred)));
-      btn.title = msg.starred ? "Unstar message" : "Star message";
-      btn.innerHTML = createStarSvg(13, Boolean(msg.starred));
-    }
     const timeMeta = rowEl.querySelector(".time-meta");
     if (timeMeta) {
       let icon = timeMeta.querySelector(".msg-star-icon");
@@ -2784,6 +3191,7 @@
       resetVoicePlayer();
       closeGalleryModal();
       closeStarredExportModal();
+      closeExportBackupModal();
     }
     const [removed] = chats.splice(idx, 1);
     if (removed && removed.mediaMap) {
@@ -3302,7 +3710,7 @@
       btn.setAttribute("role", "tab");
       btn.setAttribute("aria-selected", String(activeTagFilter === id));
       if (color) btn.style.setProperty("--tag-color", color);
-      btn.innerHTML = `${color ? `<span class="sidebar-tag-dot" style="--tag-color:${color}"></span>` : ""}<span>${escapeHtml(label)}</span><span class="sidebar-tag-count">${count}</span>`;
+      btn.innerHTML = `${color ? `<span class="sidebar-tag-dot" style="--tag-color:${color}"></span>` : ""}<span class="sidebar-tag-label">${escapeHtml(label)}</span><span class="sidebar-tag-count">${count}</span>`;
       btn.onclick = () => {
         activeTagFilter = id;
         renderSidebar();
@@ -3940,7 +4348,7 @@
       const menuBtn = document.createElement("button");
       menuBtn.type = "button";
       menuBtn.className = "msg-menu-btn" + (mediaMenuHost ? " over-media" : "");
-      menuBtn.title = "Message options (Copy, Download, Star)";
+      menuBtn.title = "Message options (React, Star, Copy, Download)";
       menuBtn.setAttribute("aria-label", "Message options");
       menuBtn.setAttribute("aria-haspopup", "menu");
       menuBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
@@ -3953,6 +4361,45 @@
       } else {
         bubble.appendChild(menuBtn);
       }
+
+      // Native WhatsApp mobile long-press on message bubble to open reactions & star menu
+      let lpTimer = null;
+      let lpStartX = 0;
+      let lpStartY = 0;
+      let lpSuppressContextMenuUntil = 0;
+      const cancelLongPress = () => {
+        if (lpTimer) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+        bubble.classList.remove("pressing");
+      };
+      bubble.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        if (e.target && e.target.closest("a, button, audio, video, input, select")) return;
+        lpStartX = e.touches[0].clientX;
+        lpStartY = e.touches[0].clientY;
+        bubble.classList.add("pressing");
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          lpSuppressContextMenuUntil = Date.now() + 650;
+          bubble.classList.remove("pressing");
+          openMessageMenu(chat, m, media, row, menuBtn);
+        }, 460);
+      }, { passive: true });
+      bubble.addEventListener("contextmenu", (e) => {
+        if (Date.now() < lpSuppressContextMenuUntil) {
+          e.preventDefault();
+        }
+      });
+      bubble.addEventListener("touchmove", (e) => {
+        if (!lpTimer || !e.touches.length) return;
+        const dx = Math.abs(e.touches[0].clientX - lpStartX);
+        const dy = Math.abs(e.touches[0].clientY - lpStartY);
+        if (dx > 10 || dy > 10) cancelLongPress();
+      }, { passive: true });
+      bubble.addEventListener("touchend", cancelLongPress, { passive: true });
+      bubble.addEventListener("touchcancel", cancelLongPress, { passive: true });
 
       const timeMeta = document.createElement("span");
       timeMeta.className = "time-meta";
@@ -3969,37 +4416,7 @@
       timeMeta.appendChild(tm);
       bubble.appendChild(timeMeta);
 
-      const msgActions = document.createElement("div");
-      msgActions.className = "msg-actions";
-
-      const starBtn = document.createElement("button");
-      starBtn.type = "button";
-      starBtn.className = "star-trigger" + (m.starred ? " starred" : "");
-      starBtn.title = m.starred ? "Unstar message" : "Star message";
-      starBtn.setAttribute("aria-label", m.starred ? "Unstar message" : "Star message");
-      starBtn.setAttribute("aria-pressed", String(Boolean(m.starred)));
-      starBtn.innerHTML = createStarSvg(13, Boolean(m.starred));
-      starBtn.onclick = (e) => {
-        e.stopPropagation();
-        toggleMessageStar(chat, m, row);
-      };
-
-      const reactBtn = document.createElement("button");
-      reactBtn.type = "button";
-      reactBtn.className = "react-trigger";
-      reactBtn.title = "Add or toggle reaction";
-      reactBtn.setAttribute("aria-label", "Add or toggle emoji reaction");
-      reactBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`;
-      reactBtn.onclick = (e) => {
-        e.stopPropagation();
-        openReactionPicker(chat, m, row, reactBtn);
-      };
-
-      msgActions.appendChild(starBtn);
-      msgActions.appendChild(reactBtn);
-
       bubbleWrap.appendChild(bubble);
-      bubbleWrap.appendChild(msgActions);
       row.appendChild(bubbleWrap);
 
       renderRowReactions(chat, m, row);
@@ -4018,7 +4435,7 @@
       if (q) filterDescParts.push(`Search: "${searchInput.value.trim()}"`);
       emptyBox.innerHTML = `
         <p>${filter === "starred" && !q && !senderFilter ? "No starred messages yet." : "No messages match your current filter."}</p>
-        <span>${filter === "starred" && !q && !senderFilter ? "Hover any message bubble and click the star icon to bookmark important messages." : escapeHtml(filterDescParts.join(" · "))}</span>
+        <span>${filter === "starred" && !q && !senderFilter ? "Open any message's dropdown menu (⌄) or long-press on mobile and select Star message." : escapeHtml(filterDescParts.join(" · "))}</span>
         <button class="btn btn-ghost btn-sm" type="button">Reset filters</button>
       `;
       emptyBox.querySelector("button").onclick = () => {
@@ -4486,6 +4903,14 @@
         groups.push(bucket);
       }
       byLabel.get(label).items.push(item);
+    }
+    // Always display dated conversation media/docs first, keeping unreferenced ZIP ARCHIVE files at the bottom
+    if (groups.length > 1) {
+      const archiveIdx = groups.findIndex((g) => g.label === "ARCHIVE");
+      if (archiveIdx >= 0 && archiveIdx < groups.length - 1) {
+        const [archiveGroup] = groups.splice(archiveIdx, 1);
+        groups.push(archiveGroup);
+      }
     }
     return groups;
   }
@@ -5160,6 +5585,7 @@
     closeWordCloudModal();
     closeCompareModal();
     closeStarredExportModal();
+    closeExportBackupModal();
 
     galleryOpenedFromChat = Boolean(opts.fromChat);
     galleryFilter = opts.initialTab || "all";
@@ -5739,6 +6165,9 @@
 
   $("statsBtn").onclick = openStatsModal;
   $("sidebarStatsBtn").onclick = openStatsModal;
+  if (sidebarExportPdfBtn) {
+    sidebarExportPdfBtn.onclick = () => exportStatsPdf(chats.find((c) => c.id === activeId), sidebarExportPdfBtn);
+  }
   $("statsModalClose").onclick = closeStatsModal;
   $("statsExportPdfBtn").onclick = (e) => exportStatsPdf(chats.find((c) => c.id === activeId), e.currentTarget);
   $("statsExportCsvBtn").onclick = () => exportStatsCsv(chats.find((c) => c.id === activeId));
@@ -5986,16 +6415,17 @@
     }
 
     const disableExport = items.length === 0;
-    [starredPdfBtn, starredTxtBtn, starredMdBtn, starredCopyBtn].forEach((b) => {
+    [starredDownloadPresetBtn, starredCopyBtn, starredPresetSelect].forEach((b) => {
       if (b) b.disabled = disableExport;
     });
+    syncStarredDownloadBtnLabel();
 
     starredExportBody.innerHTML = "";
     if (items.length === 0) {
       starredExportBody.innerHTML = `
         <div class="compare-empty-state">
           <h3>No starred messages yet</h3>
-          <p>Hover over any message bubble (or open an image in the media viewer) and click the star icon to bookmark key quotes, receipts, or links. Then come back here to export a clean summary list or PDF document.</p>
+          <p>Open any message's dropdown menu (⌄) — or long-press on mobile — and select Star message to bookmark key quotes, receipts, or links. Then come back here to export a clean summary list, CSV, or PDF document.</p>
         </div>
       `;
       return;
@@ -6098,6 +6528,7 @@
     closeWordCloudModal();
     closeGalleryModal();
     closeCompareModal();
+    closeExportBackupModal();
     renderStarredExportModal(chat);
     starredExportModal.classList.add("open");
     syncBodyScrollLock();
@@ -6109,6 +6540,34 @@
     syncBodyScrollLock();
   }
 
+  function syncStarredDownloadBtnLabel() {
+    if (!starredDownloadPresetBtn || !starredPresetSelect) return;
+    const labels = {
+      pdf: "Download PDF",
+      plain: "Download .txt",
+      markdown: "Download .md",
+      csv: "Download .csv"
+    };
+    starredDownloadPresetBtn.textContent = labels[starredPresetSelect.value] || "Download";
+  }
+
+  function formatStarredAsCsv(items) {
+    const rows = [["Date", "Time", "Sender", "Message", "Attachment", "Attachment_Size", "Reactions"].join(",")];
+    for (const item of items) {
+      const reactStr = (item.reactions || []).map((r) => `${r.emoji} (${r.sender})`).join("; ");
+      rows.push([
+        csvSafeCell(item.date || ""),
+        csvSafeCell(item.time || ""),
+        csvSafeCell(item.sender || ""),
+        csvSafeCell(item.text || ""),
+        csvSafeCell(item.attachmentName || ""),
+        csvSafeCell(item.attachmentSize || ""),
+        csvSafeCell(reactStr)
+      ].join(","));
+    }
+    return "\uFEFF" + rows.join("\r\n") + "\r\n";
+  }
+
   function downloadStarredSummary(format) {
     const chat = chats.find((c) => c.id === activeId);
     if (!chat) return;
@@ -6117,17 +6576,27 @@
       showToast("No starred messages to export.", "error");
       return;
     }
-    if (!window.ChatReportExporter || !window.ChatReportExporter.formatStarredSummary) {
-      showToast("Exporter is still loading. Please try again.", "error");
-      return;
-    }
     try {
-      const text = window.ChatReportExporter.formatStarredSummary({ name: chat.name }, items, format);
-      const ext = format === "md" ? "md" : "txt";
-      const mime = format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
-      const slug = (chat.name || "whatsapp-chat").replace(/[^a-z0-9_\-]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "whatsapp-chat";
+      const slug = safeSlug(chat.name);
+      let content = "";
+      let ext = "txt";
+      let mime = "text/plain;charset=utf-8";
+      if (format === "csv") {
+        content = formatStarredAsCsv(items);
+        ext = "csv";
+        mime = "text/csv;charset=utf-8";
+      } else {
+        if (!window.ChatReportExporter || !window.ChatReportExporter.formatStarredSummary) {
+          showToast("Exporter is still loading. Please try again.", "error");
+          return;
+        }
+        const fmt = format === "markdown" || format === "md" ? "md" : "txt";
+        content = window.ChatReportExporter.formatStarredSummary({ name: chat.name }, items, fmt);
+        ext = fmt;
+        mime = fmt === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
+      }
       const fileName = `${slug}-starred-summary.${ext}`;
-      const blob = new Blob([text], { type: mime });
+      const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -6140,6 +6609,15 @@
     } catch (err) {
       showToast(`Export failed: ${err.message || "Unexpected error"}`, "error");
     }
+  }
+
+  function downloadStarredPreset() {
+    const preset = starredPresetSelect ? starredPresetSelect.value : "pdf";
+    if (preset === "pdf") {
+      exportStarredAsPdf();
+      return;
+    }
+    downloadStarredSummary(preset);
   }
 
   function exportStarredAsPdf() {
@@ -6170,11 +6648,15 @@
       showToast("No starred messages to copy.", "error");
       return;
     }
-    if (!window.ChatReportExporter || !window.ChatReportExporter.formatStarredSummary) return;
-    const text = window.ChatReportExporter.formatStarredSummary({ name: chat.name }, items, "txt");
-    const ok = await copyTextToClipboard(text);
-    if (ok) showToast(`Copied ${formatNum(items.length)} starred messages to clipboard`, "success");
-    else showToast("Clipboard permission unavailable in this browser.", "error");
+    const preset = starredPresetSelect ? starredPresetSelect.value : "plain";
+    let text = "";
+    if (preset === "csv") {
+      text = formatStarredAsCsv(items).replace(/^\uFEFF/, "");
+    } else if (window.ChatReportExporter && window.ChatReportExporter.formatStarredSummary) {
+      text = window.ChatReportExporter.formatStarredSummary({ name: chat.name }, items, preset === "markdown" ? "md" : "txt");
+    }
+    if (!text) return;
+    await copyTextToClipboard(text, `Copied ${formatNum(items.length)} starred messages to clipboard`);
   }
 
   // =========================================================================
@@ -6571,7 +7053,13 @@
     });
   }
 
+  let compareUnmountTimer = null;
+
   function openCompareModal() {
+    if (compareUnmountTimer) {
+      clearTimeout(compareUnmountTimer);
+      compareUnmountTimer = null;
+    }
     closeDateJumper();
     closeReactionPicker();
     closeMessageMenu();
@@ -6579,6 +7067,7 @@
     closeWordCloudModal();
     closeGalleryModal();
     closeStarredExportModal();
+    closeExportBackupModal();
     if (chats.length >= 2) {
       compareIdA = chats.some((c) => c.id === activeId) ? activeId : chats[0].id;
       const other = chats.find((c) => c.id !== compareIdA);
@@ -6591,9 +7080,15 @@
 
   function closeCompareModal() {
     if (!compareModal) return;
-    unmountCompareTimeline();
     compareModal.classList.remove("open");
     syncBodyScrollLock();
+    if (compareUnmountTimer) clearTimeout(compareUnmountTimer);
+    compareUnmountTimer = setTimeout(() => {
+      compareUnmountTimer = null;
+      if (!compareModal.classList.contains("open")) {
+        unmountCompareTimeline();
+      }
+    }, 250);
   }
 
   if (jumpLatestBtn) {
@@ -6606,10 +7101,18 @@
   if (exportStarredBtn) exportStarredBtn.onclick = openStarredExportModal;
   if ($("starredExportClose")) $("starredExportClose").onclick = closeStarredExportModal;
   if (starredExportModal) starredExportModal.onclick = (e) => { if (e.target === starredExportModal) closeStarredExportModal(); };
-  if (starredPdfBtn) starredPdfBtn.onclick = exportStarredAsPdf;
-  if (starredTxtBtn) starredTxtBtn.onclick = () => downloadStarredSummary("txt");
-  if (starredMdBtn) starredMdBtn.onclick = () => downloadStarredSummary("md");
+  if (starredPresetSelect) starredPresetSelect.onchange = syncStarredDownloadBtnLabel;
+  if (starredDownloadPresetBtn) starredDownloadPresetBtn.onclick = downloadStarredPreset;
   if (starredCopyBtn) starredCopyBtn.onclick = copyStarredSummaryList;
+
+  if (exportDialogBtn) exportDialogBtn.onclick = () => openExportBackupModal();
+  if (exportBackupClose) exportBackupClose.onclick = closeExportBackupModal;
+  if (exportBackupModal) exportBackupModal.onclick = (e) => { if (e.target === exportBackupModal) closeExportBackupModal(); };
+  if (exportPresetSelect) exportPresetSelect.onchange = renderExportBackupPreview;
+  if (exportScopeSelect) exportScopeSelect.onchange = renderExportBackupPreview;
+  if (exportIncludeMetaCheck) exportIncludeMetaCheck.onchange = renderExportBackupPreview;
+  if (exportDownloadBtn) exportDownloadBtn.onclick = downloadActiveExportPreset;
+  if (exportCopyBtn) exportCopyBtn.onclick = copyActiveExportPreset;
 
   const compareChatsBtn = $("compareChatsBtn");
   if (compareChatsBtn) compareChatsBtn.onclick = openCompareModal;
@@ -6854,6 +7357,10 @@
         closeStarredExportModal();
         return;
       }
+      if (exportBackupModal && exportBackupModal.classList.contains("open")) {
+        closeExportBackupModal();
+        return;
+      }
       if (modal.classList.contains("open")) {
         $("modalClose").click();
         return;
@@ -6896,9 +7403,6 @@
   }
   if (mobileSidebarThemeBtn) {
     mobileSidebarThemeBtn.onclick = () => { if (themeBtn) themeBtn.click(); };
-  }
-  if (mobileSidebarOpenBtn) {
-    mobileSidebarOpenBtn.onclick = () => fileInput.click();
   }
   if (mobileSidebarCloseBtn) {
     mobileSidebarCloseBtn.onclick = () => setMobileSidebarOpen(false);

@@ -1,0 +1,43 @@
+name: Build Timeline Chart Bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/timeline-chart.jsx'
+      - 'package.json'
+      - '.github/workflows/build-dist.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build dist/timeline-chart.js and verify JS syntax
+        run: npm run build
+
+      - name: Commit dist/timeline-chart.js if updated
+        run: |
+          if [ -n "$(git status --porcelain dist/timeline-chart.js)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add dist/timeline-chart.js
+            git commit -m "build: compile dist/timeline-chart.js for GitHub Pages [skip ci]"
+            git push
+          else
+            echo "dist/timeline-chart.js is already up to date."
+          fi

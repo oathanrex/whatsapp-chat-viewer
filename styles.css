@@ -6495,24 +6495,31 @@ html[data-theme="light"] .autoscroll-dot {
   .topbar {
     height: 52px;
     padding: 0 10px;
-    gap: 8px;
+    gap: 6px;
   }
   .brand {
-    font-size: 14px;
-    gap: 7px;
+    font-size: 13.5px;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .brand-svg {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
   .brand-wrap {
     gap: 6px;
     min-width: 0;
+    flex: 1 1 auto;
   }
   .brand span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .top-actions {
+    gap: 4px;
+    flex-shrink: 0;
   }
   .mobile-only { display: inline-flex; }
   .desktop-only { display: none !important; }

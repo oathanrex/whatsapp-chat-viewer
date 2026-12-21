@@ -7303,6 +7303,7 @@
     }
 
     isLoadingFiles = true;
+    setSidebarCompanionBusy(true);
     let loadedCount = 0;
     let queuedEncryptedCount = 0;
     let updatedInfo = null;
@@ -7638,6 +7639,7 @@
       }
     } finally {
       isLoadingFiles = false;
+      setSidebarCompanionBusy(false);
       hideWorkProgress();
       if (dropZone) dropZone.classList.remove("loading");
       if (dzSpan) dzSpan.textContent = prevDzText || "Load one or more exported chats";
@@ -12392,6 +12394,7 @@
         decryptBackupSubmitBtn.disabled = true;
         decryptBackupSubmitBtn.textContent = "Decrypting…";
       }
+      setSidebarCompanionBusy(true);
       try {
         const payload = await decryptArchiveWithPassphrase(activeDecryptJob.envelope, pass);
         const fallbackName = activeDecryptJob.fileName;
@@ -12408,6 +12411,7 @@
           decryptBackupPasswordInput.select();
         }
       } finally {
+        setSidebarCompanionBusy(false);
         if (decryptBackupSubmitBtn) {
           decryptBackupSubmitBtn.disabled = false;
           decryptBackupSubmitBtn.textContent = "Decrypt & Import";
@@ -13866,6 +13870,124 @@
     }
   }
 
+  // =========================================================================
+  // Desktop Sidebar Companion Mini-Story Strip (Pip, Momo & Bramble)
+  // - Purely decorative idle (10s) & busy-parsing indicator
+  // - Hidden below 768px (CSS + viewport check), gated behind vault unlock
+  // =========================================================================
+  const sidebarCompanionEl = $("sidebarCompanion");
+  const COMPANION_IDLE_MS = 10000;
+  let companionIdleTimer = null;
+  let companionResetTimer = null;
+  let companionBusyCount = 0;
+  let companionIdleActive = false;
+  let companionVisible = false;
+
+  const isCompanionAllowed = () => Boolean(
+    sidebarCompanionEl &&
+    window.innerWidth >= 768 &&
+    (!appLockScreen || appLockScreen.hidden)
+  );
+
+  function showSidebarCompanion() {
+    if (!sidebarCompanionEl || !isCompanionAllowed()) return;
+    if (companionResetTimer) {
+      clearTimeout(companionResetTimer);
+      companionResetTimer = null;
+    }
+    if (!companionVisible) {
+      companionVisible = true;
+      sidebarCompanionEl.classList.remove("is-playing");
+      // Force one synchronous reflow only on hidden -> visible transition to restart at Scene 1 cleanly
+      void sidebarCompanionEl.offsetWidth;
+      sidebarCompanionEl.classList.add("is-playing", "is-active");
+    } else if (!sidebarCompanionEl.classList.contains("is-active")) {
+      sidebarCompanionEl.classList.add("is-active");
+    }
+  }
+
+  function hideSidebarCompanion() {
+    if (!sidebarCompanionEl) return;
+    if (!companionVisible && !sidebarCompanionEl.classList.contains("is-active")) return;
+    companionVisible = false;
+    sidebarCompanionEl.classList.remove("is-active");
+    if (companionResetTimer) clearTimeout(companionResetTimer);
+    // Keep animation-name frozen in place during the fade-out, then clear so next reveal starts at Scene 1
+    companionResetTimer = setTimeout(() => {
+      companionResetTimer = null;
+      if (!companionVisible && sidebarCompanionEl) {
+        sidebarCompanionEl.classList.remove("is-playing");
+      }
+    }, 450);
+  }
+
+  function scheduleSidebarCompanionIdle() {
+    if (companionIdleTimer) {
+      clearTimeout(companionIdleTimer);
+      companionIdleTimer = null;
+    }
+    if (!isCompanionAllowed() || companionBusyCount > 0) return;
+    companionIdleTimer = setTimeout(() => {
+      companionIdleTimer = null;
+      if (!isCompanionAllowed() || companionBusyCount > 0) return;
+      companionIdleActive = true;
+      showSidebarCompanion();
+    }, COMPANION_IDLE_MS);
+  }
+
+  function syncSidebarCompanionState() {
+    if (!isCompanionAllowed()) {
+      companionIdleActive = false;
+      if (companionIdleTimer) {
+        clearTimeout(companionIdleTimer);
+        companionIdleTimer = null;
+      }
+      hideSidebarCompanion();
+      return;
+    }
+    if (companionBusyCount > 0 || companionIdleActive) {
+      showSidebarCompanion();
+    } else {
+      hideSidebarCompanion();
+      if (!companionIdleTimer) scheduleSidebarCompanionIdle();
+    }
+  }
+
+  function setSidebarCompanionBusy(isBusy) {
+    if (isBusy) {
+      companionBusyCount++;
+      if (companionIdleTimer) {
+        clearTimeout(companionIdleTimer);
+        companionIdleTimer = null;
+      }
+      if (isCompanionAllowed()) showSidebarCompanion();
+    } else {
+      companionBusyCount = Math.max(0, companionBusyCount - 1);
+      if (companionBusyCount === 0) {
+        companionIdleActive = false;
+        hideSidebarCompanion();
+        scheduleSidebarCompanionIdle();
+      }
+    }
+  }
+
+  function resetSidebarCompanionIdle() {
+    if (!isCompanionAllowed()) {
+      companionIdleActive = false;
+      if (companionIdleTimer) {
+        clearTimeout(companionIdleTimer);
+        companionIdleTimer = null;
+      }
+      hideSidebarCompanion();
+      return;
+    }
+    companionIdleActive = false;
+    if (companionBusyCount === 0) {
+      hideSidebarCompanion();
+      scheduleSidebarCompanionIdle();
+    }
+  }
+
   function showAppLockScreen() {
     if (!appLockScreen) return;
     closeDateJumper();
@@ -13901,6 +14023,7 @@
       appLockUnlockError.hidden = true;
     }
     appLockScreen.hidden = false;
+    syncSidebarCompanionState();
     syncBodyScrollLock();
     requestAnimationFrame(() => {
       if (appLockUnlockInput) appLockUnlockInput.focus();
@@ -14038,6 +14161,7 @@
         }
         if (appLockScreen) appLockScreen.hidden = true;
         syncBodyScrollLock();
+        resetSidebarCompanionIdle();
         showToast("Vault unlocked", "success");
         if (chats.length === 0) {
           await vaultRestoreOnBoot();
@@ -14080,16 +14204,37 @@
       syncAppLockUi();
       if (appLockScreen) appLockScreen.hidden = true;
       syncBodyScrollLock();
+      resetSidebarCompanionIdle();
       renderSidebar();
       renderChat();
       showToast("Local vault & passcode cleared", "info");
     };
   }
 
+  if (sidebarCompanionEl) {
+    const activityEvents = ["mousemove", "keydown", "scroll", "touchstart", "click"];
+    for (const evtName of activityEvents) {
+      window.addEventListener(evtName, resetSidebarCompanionIdle, { passive: true, capture: evtName === "scroll" });
+    }
+    window.addEventListener("resize", syncSidebarCompanionState, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (companionIdleTimer) {
+          clearTimeout(companionIdleTimer);
+          companionIdleTimer = null;
+        }
+        hideSidebarCompanion();
+      } else {
+        resetSidebarCompanionIdle();
+      }
+    });
+  }
+
   if (clearVaultBtn) {
     clearVaultBtn.onclick = vaultClearAll;
   }
   initAppLockOnBoot();
+  syncSidebarCompanionState();
   if (!appLockScreen || appLockScreen.hidden) {
     vaultRestoreOnBoot();
   }

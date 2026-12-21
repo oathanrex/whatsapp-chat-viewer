@@ -270,6 +270,7 @@ html, body {
 }
 
 .sidebar {
+  position: relative;
   background: var(--panel);
   border-right: 1px solid var(--border);
   display: flex;
@@ -329,6 +330,7 @@ html, body {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .btn-icon-label {
@@ -8198,7 +8200,7 @@ html[data-theme="light"] .autoscroll-dot {
 }
 
 @media print {
-  .topbar, .sidebar, .sidebar-backdrop, .mobile-tools-backdrop, .mobile-chats-topbar, .mobile-chats-fab, .mobile-sheet-head, .autoscroll-status-pill, .floating-date-pill, .search-clear-btn, .search-history-dropdown, .date-filter-panel, .desktop-menu-panel, .desktop-menu-trigger, .header-month-bar, .chat-controls, .chat-header-quick-actions, .mobile-chat-actions, .mobile-back-btn, .chat-header-tag-add, .chat-header-pin-btn, .chat-analytics-widget, .tag-picker-popover, .chat-read-progress, .chat-pagination-bar, .date-jumper-popover, .site-footer, .react-trigger, .star-trigger, .msg-menu-btn, .msg-context-menu, .video-expand-btn, .reaction-picker, .stats-overlay, .toast-stack, .jump-latest-btn, .drop-overlay, .work-progress-overlay, .app-lock-screen, .voice-speed-group, .voice-bubble-dl { display: none !important; }
+  .topbar, .sidebar, .sidebar-companion, .sidebar-backdrop, .mobile-tools-backdrop, .mobile-chats-topbar, .mobile-chats-fab, .mobile-sheet-head, .autoscroll-status-pill, .floating-date-pill, .search-clear-btn, .search-history-dropdown, .date-filter-panel, .desktop-menu-panel, .desktop-menu-trigger, .header-month-bar, .chat-controls, .chat-header-quick-actions, .mobile-chat-actions, .mobile-back-btn, .chat-header-tag-add, .chat-header-pin-btn, .chat-analytics-widget, .tag-picker-popover, .chat-read-progress, .chat-pagination-bar, .date-jumper-popover, .site-footer, .react-trigger, .star-trigger, .msg-menu-btn, .msg-context-menu, .video-expand-btn, .reaction-picker, .stats-overlay, .toast-stack, .jump-latest-btn, .drop-overlay, .work-progress-overlay, .app-lock-screen, .voice-speed-group, .voice-bubble-dl { display: none !important; }
   .app-shell { display: block; height: auto; }
   .chat-header { position: static !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; animation: none !important; background: var(--panel-2) !important; }
   .messages-stage { display: block; height: auto; }
@@ -8570,6 +8572,381 @@ html[data-theme="light"] .autoscroll-dot {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================================
+   Desktop Sidebar Companion Mini-Story Strip (Pip, Momo & Bramble)
+   - Desktop only (>= 768px), 52px high, zero layout shift, pointer-events: none
+   - GPU-composited transform & opacity animations only (~18s loop)
+   ========================================================================= */
+.sidebar-companion {
+  position: relative;
+  flex-shrink: 0;
+  height: 52px;
+  padding: 0 8px;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  --comp-bubble-bg: var(--panel-2);
+  --comp-bubble-border: var(--border);
+  --comp-bubble-text: var(--text);
+  --comp-ground: rgba(134, 150, 160, 0.24);
+  --comp-shadow: rgba(0, 0, 0, 0.36);
+}
+[data-theme="light"] .sidebar-companion {
+  background: var(--panel);
+  --comp-ground: rgba(17, 27, 33, 0.14);
+  --comp-shadow: rgba(17, 27, 33, 0.16);
+}
+.companion-stage {
+  position: relative;
+  width: 100%;
+  max-width: 286px;
+  height: 52px;
+  margin: 0 auto;
+  overflow: hidden;
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+  transition: opacity 0.42s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sidebar-companion.is-active .companion-stage {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.companion-ground {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 6px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--comp-ground) 18%, var(--comp-ground) 82%, transparent 100%);
+}
+.comp-track {
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  will-change: transform, opacity;
+}
+.comp-pip-track {
+  width: 28px;
+  height: 28px;
+  transform: translate3d(20px, 0, 0);
+}
+.comp-momo-track {
+  width: 26px;
+  height: 26px;
+  bottom: 14px;
+  transform: translate3d(132px, -30px, 0);
+}
+.comp-bramble-track {
+  width: 28px;
+  height: 24px;
+  transform: translate3d(236px, 8px, 0);
+}
+.comp-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+.comp-body svg {
+  display: block;
+}
+.comp-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  width: 20px;
+  height: 4px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: var(--comp-shadow);
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+.comp-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  padding: 1px 5px;
+  border-radius: 7px;
+  border: 1px solid var(--comp-bubble-border);
+  background: var(--comp-bubble-bg);
+  color: var(--comp-bubble-text);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(-50%, 3px, 0) scale(0.8);
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+.comp-momo-sparkle {
+  left: 24px;
+  bottom: 12px;
+  padding: 0 3px;
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #f59e0b;
+  font-size: 9px;
+}
+.comp-bramble-zzz {
+  bottom: 26px;
+  font-size: 8.5px;
+  color: var(--muted);
+}
+.comp-bramble-bang {
+  bottom: 26px;
+  padding: 0 4px;
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #fb7185;
+}
+.comp-bramble-heart {
+  bottom: 26px;
+  padding: 0 4px;
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #fb7185;
+}
+.comp-pip-yay {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.pip-eyes {
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+.pip-antenna-orb {
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+.momo-twinkles {
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+.bramble-eyes-awake {
+  opacity: 0;
+}
+
+/* Pause everything immediately when inactive to keep CPU/GPU near zero */
+.sidebar-companion .comp-track,
+.sidebar-companion .comp-body,
+.sidebar-companion .comp-shadow,
+.sidebar-companion .comp-bubble,
+.sidebar-companion .pip-eyes,
+.sidebar-companion .pip-antenna-orb,
+.sidebar-companion .momo-twinkles,
+.sidebar-companion .bramble-eyes-sleepy,
+.sidebar-companion .bramble-eyes-awake {
+  animation-duration: 18s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+}
+
+.sidebar-companion.is-playing .comp-pip-track { animation-name: compPipTrack; }
+.sidebar-companion.is-playing .comp-pip-body { animation-name: compPipBody; }
+.sidebar-companion.is-playing .comp-pip-shadow { animation-name: compPipShadow; }
+.sidebar-companion.is-playing .pip-eyes { animation-name: compPipBlink; }
+.sidebar-companion.is-playing .pip-antenna-orb { animation-name: compPipOrb; }
+.sidebar-companion.is-playing .comp-pip-hi { animation-name: compPipHi; }
+.sidebar-companion.is-playing .comp-pip-wait { animation-name: compPipWait; }
+.sidebar-companion.is-playing .comp-pip-yay { animation-name: compPipYay; }
+
+.sidebar-companion.is-playing .comp-momo-track { animation-name: compMomoTrack; }
+.sidebar-companion.is-playing .comp-momo-body { animation-name: compMomoFloat; }
+.sidebar-companion.is-playing .momo-twinkles { animation-name: compMomoTwinkle; }
+.sidebar-companion.is-playing .comp-momo-sparkle { animation-name: compMomoSparkle; }
+
+.sidebar-companion.is-playing .comp-bramble-track { animation-name: compBrambleTrack; }
+.sidebar-companion.is-playing .comp-bramble-body { animation-name: compBrambleBody; }
+.sidebar-companion.is-playing .comp-bramble-shadow { animation-name: compBrambleShadow; }
+.sidebar-companion.is-playing .bramble-eyes-sleepy { animation-name: compBrambleSleepEyes; }
+.sidebar-companion.is-playing .bramble-eyes-awake { animation-name: compBrambleAwakeEyes; }
+.sidebar-companion.is-playing .comp-bramble-zzz { animation-name: compBrambleZzz; }
+.sidebar-companion.is-playing .comp-bramble-bang { animation-name: compBrambleBang; }
+.sidebar-companion.is-playing .comp-bramble-heart { animation-name: compBrambleHeart; }
+
+.sidebar-companion.is-active .comp-track,
+.sidebar-companion.is-active .comp-body,
+.sidebar-companion.is-active .comp-shadow,
+.sidebar-companion.is-active .comp-bubble,
+.sidebar-companion.is-active .pip-eyes,
+.sidebar-companion.is-active .pip-antenna-orb,
+.sidebar-companion.is-active .momo-twinkles,
+.sidebar-companion.is-active .bramble-eyes-sleepy,
+.sidebar-companion.is-active .bramble-eyes-awake {
+  animation-play-state: running;
+}
+
+/* ---- Pip (~18s loop) ---- */
+@keyframes compPipTrack {
+  0% { opacity: 0; transform: translate3d(20px, 0, 0); }
+  2.5%, 32% { opacity: 1; transform: translate3d(20px, 0, 0); }
+  38% { opacity: 1; transform: translate3d(76px, 0, 0); }
+  44% { opacity: 1; transform: translate3d(134px, 0, 0); }
+  50%, 66% { opacity: 1; transform: translate3d(190px, 0, 0); }
+  69% { opacity: 1; transform: translate3d(212px, 0, 0); }
+  72%, 91% { opacity: 1; transform: translate3d(196px, 0, 0); }
+  97.5% { opacity: 0.9; transform: translate3d(20px, 0, 0); }
+  100% { opacity: 0; transform: translate3d(20px, 0, 0); }
+}
+@keyframes compPipBody {
+  0%, 7%, 13%, 32%, 38%, 44%, 50%, 66%, 72%, 79%, 84%, 89%, 91%, 100% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  10% { transform: translate3d(0, -8px, 0) scale(0.95, 1.06); }
+  26% { transform: translate3d(0, -2px, 0) rotate(-4deg); }
+  29% { transform: translate3d(0, 0, 0) rotate(2deg); }
+  35% { transform: translate3d(0, -9px, 0) scale(0.96, 1.05); }
+  41% { transform: translate3d(0, -8px, 0) scale(0.96, 1.05); }
+  47% { transform: translate3d(0, -7px, 0) scale(0.96, 1.04); }
+  68.5% { transform: translate3d(0, -1px, 0) rotate(8deg); }
+  81.5% { transform: translate3d(0, -9px, 0) scale(0.94, 1.07); }
+  86.5% { transform: translate3d(0, -8px, 0) scale(0.95, 1.06); }
+  93% { transform: translate3d(0, -2px, 0); }
+  95% { transform: translate3d(0, 0, 0); }
+  96.5% { transform: translate3d(0, -2px, 0); }
+}
+@keyframes compPipShadow {
+  0%, 7%, 13%, 32%, 38%, 44%, 50%, 66%, 79%, 84%, 89%, 100% { transform: scale(1, 1); opacity: 0.72; }
+  10%, 35%, 41%, 47%, 81.5%, 86.5% { transform: scale(0.68, 0.8); opacity: 0.36; }
+}
+@keyframes compPipBlink {
+  0%, 4.5%, 6.5%, 22%, 24%, 58%, 60%, 100% { transform: scaleY(1); }
+  5.5%, 23%, 59% { transform: scaleY(0.1); }
+}
+@keyframes compPipOrb {
+  0%, 15%, 30%, 65%, 92%, 100% { transform: scale(1); opacity: 0.85; }
+  9%, 23%, 42%, 82%, 87% { transform: scale(1.28); opacity: 1; }
+}
+@keyframes compPipHi {
+  0%, 3% { opacity: 0; transform: translate3d(-50%, 4px, 0) scale(0.75); }
+  5%, 14% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+  16.5%, 100% { opacity: 0; transform: translate3d(-50%, -2px, 0) scale(0.85); }
+}
+@keyframes compPipWait {
+  0%, 32.5% { opacity: 0; transform: translate3d(-50%, 4px, 0) scale(0.75); }
+  35%, 48% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+  50.5%, 100% { opacity: 0; transform: translate3d(-50%, -2px, 0) scale(0.85); }
+}
+@keyframes compPipYay {
+  0%, 78.5% { opacity: 0; transform: translate3d(-50%, 4px, 0) scale(0.75); }
+  81%, 89.5% { opacity: 1; transform: translate3d(-50%, -2px, 0) scale(1); }
+  92%, 100% { opacity: 0; transform: translate3d(-50%, -4px, 0) scale(0.85); }
+}
+
+/* ---- Momo (~18s loop) ---- */
+@keyframes compMomoTrack {
+  0%, 15.5% { opacity: 0; transform: translate3d(132px, -30px, 0); }
+  21% { opacity: 1; transform: translate3d(132px, -6px, 0); }
+  31% { opacity: 1; transform: translate3d(136px, -2px, 0); }
+  41% { opacity: 1; transform: translate3d(172px, -8px, 0); }
+  50% { opacity: 1; transform: translate3d(194px, -4px, 0); }
+  66%, 78% { opacity: 1; transform: translate3d(164px, -9px, 0); }
+  91% { opacity: 1; transform: translate3d(160px, -8px, 0); }
+  97.5%, 100% { opacity: 0; transform: translate3d(156px, -32px, 0); }
+}
+@keyframes compMomoFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  22% { transform: translate3d(0, -3px, 0) rotate(-6deg); }
+  30% { transform: translate3d(0, 2px, 0) rotate(5deg); }
+  42% { transform: translate3d(0, -4px, 0) rotate(-8deg); }
+  58% { transform: translate3d(0, 2px, 0) rotate(4deg); }
+  72% { transform: translate3d(0, -2px, 0) rotate(-5deg); }
+  81.5% { transform: translate3d(0, -8px, 0) rotate(10deg) scale(1.1); }
+  86.5% { transform: translate3d(0, -7px, 0) rotate(-8deg) scale(1.08); }
+  92% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+@keyframes compMomoTwinkle {
+  0%, 20%, 36%, 54%, 72%, 90%, 100% { opacity: 0.35; transform: scale(0.82); }
+  26%, 44%, 62%, 82%, 86% { opacity: 1; transform: scale(1.16); }
+}
+@keyframes compMomoSparkle {
+  0%, 19% { opacity: 0; transform: translate3d(-50%, 3px, 0) scale(0.65); }
+  22%, 30% { opacity: 1; transform: translate3d(-50%, -2px, 0) scale(1.05); }
+  33%, 79% { opacity: 0; transform: translate3d(-50%, -4px, 0) scale(0.75); }
+  82%, 89% { opacity: 1; transform: translate3d(-50%, -3px, 0) scale(1.05); }
+  92%, 100% { opacity: 0; transform: translate3d(-50%, -5px, 0) scale(0.75); }
+}
+
+/* ---- Bramble (~18s loop) ---- */
+@keyframes compBrambleTrack {
+  0%, 49% { opacity: 0; transform: translate3d(236px, 10px, 0); }
+  54%, 91% { opacity: 1; transform: translate3d(236px, 0, 0); }
+  97.5%, 100% { opacity: 0; transform: translate3d(236px, 12px, 0); }
+}
+@keyframes compBrambleBody {
+  0%, 54%, 60%, 66%, 73%, 79%, 84%, 89%, 91%, 100% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  57% { transform: translate3d(0, 0, 0) scale(1.03, 0.96); }
+  63% { transform: translate3d(0, 0, 0) scale(1.03, 0.96); }
+  70.5% { transform: translate3d(0, -7px, 0) scale(0.92, 1.1); }
+  81.5% { transform: translate3d(0, -8px, 0) scale(0.94, 1.07); }
+  86.5% { transform: translate3d(0, -7px, 0) scale(0.95, 1.06); }
+}
+@keyframes compBrambleShadow {
+  0%, 54%, 66%, 73%, 79%, 84%, 89%, 100% { transform: scale(1, 1); opacity: 0.7; }
+  70.5%, 81.5%, 86.5% { transform: scale(0.68, 0.8); opacity: 0.34; }
+}
+@keyframes compBrambleSleepEyes {
+  0%, 68.5% { opacity: 1; }
+  69.5%, 94% { opacity: 0; }
+  95%, 100% { opacity: 1; }
+}
+@keyframes compBrambleAwakeEyes {
+  0%, 68.5% { opacity: 0; }
+  69.5%, 94% { opacity: 1; }
+  95%, 100% { opacity: 0; }
+}
+@keyframes compBrambleZzz {
+  0%, 51.5% { opacity: 0; transform: translate3d(-50%, 4px, 0) scale(0.8); }
+  55% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+  64% { opacity: 0.95; transform: translate3d(-44%, -5px, 0) scale(1); }
+  67%, 100% { opacity: 0; transform: translate3d(-40%, -7px, 0) scale(0.85); }
+}
+@keyframes compBrambleBang {
+  0%, 68.5% { opacity: 0; transform: translate3d(-50%, 4px, 0) scale(0.6); }
+  70.5%, 76.5% { opacity: 1; transform: translate3d(-50%, -2px, 0) scale(1.08); }
+  78.5%, 100% { opacity: 0; transform: translate3d(-50%, -4px, 0) scale(0.8); }
+}
+@keyframes compBrambleHeart {
+  0%, 78.5% { opacity: 0; transform: translate3d(-50%, 4px, 0) scale(0.6); }
+  81%, 89.5% { opacity: 1; transform: translate3d(-50%, -2px, 0) scale(1.08); }
+  92%, 100% { opacity: 0; transform: translate3d(-50%, -5px, 0) scale(0.82); }
+}
+
+/* Hidden below 768px (desktop only) */
+@media (max-width: 767px) {
+  .sidebar-companion {
+    display: none !important;
+  }
+}
+
+/* Respect prefers-reduced-motion: show calm static trio without hopping or looping */
+@media (prefers-reduced-motion: reduce) {
+  .companion-stage {
+    transition: opacity 0.15s ease;
+    transform: none;
+  }
+  .sidebar-companion .comp-track,
+  .sidebar-companion .comp-body,
+  .sidebar-companion .comp-shadow,
+  .sidebar-companion .comp-bubble,
+  .sidebar-companion .pip-eyes,
+  .sidebar-companion .pip-antenna-orb,
+  .sidebar-companion .momo-twinkles,
+  .sidebar-companion .bramble-eyes-sleepy,
+  .sidebar-companion .bramble-eyes-awake {
+    animation: none !important;
+  }
+  .sidebar-companion .comp-pip-track { opacity: 1; transform: translate3d(58px, 0, 0); }
+  .sidebar-companion .comp-momo-track { opacity: 1; transform: translate3d(130px, -6px, 0); }
+  .sidebar-companion .comp-bramble-track { opacity: 1; transform: translate3d(200px, 0, 0); }
+  .sidebar-companion .bramble-eyes-sleepy { opacity: 0; }
+  .sidebar-companion .bramble-eyes-awake { opacity: 1; }
+  .sidebar-companion .comp-bubble { opacity: 0; }
+}
+
 
 
 

@@ -16,10 +16,17 @@ import {
 import {
   exportCsvReport,
   exportPdfReport,
+  exportFullChatPdf,
+  exportChatDocx,
+  exportChatHtml,
+  exportChatHtmlMediaZip,
+  buildChatHtmlBlobParts,
+  buildChatHtmlString,
   exportAllChatsZip,
   exportStarredPdf,
   formatStarredSummary,
-  exportVoiceNotesZip
+  exportVoiceNotesZip,
+  exportFilesAsZip
 } from "./report-export.js";
 
 const roots = new WeakMap();
@@ -1116,8 +1123,15 @@ window.ChatTimelineChart = {
 window.ChatReportExporter = {
   exportCsvReport,
   exportPdfReport,
+  exportFullChatPdf,
+  exportChatDocx,
+  exportChatHtml,
+  exportChatHtmlMediaZip,
+  buildChatHtmlBlobParts,
+  buildChatHtmlString,
   exportAllChatsZip,
   exportStarredPdf,
   formatStarredSummary,
-  exportVoiceNotesZip
+  exportVoiceNotesZip,
+  exportFilesAsZip
 };

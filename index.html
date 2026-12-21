@@ -6,8 +6,11 @@
   <title>WhatsApp Chat Viewer: Offline ZIP and TXT Backup Reader</title>
   <meta name="description" content="Open exported WhatsApp .zip and .txt chat backups locally in your browser. View photos, MP4 videos, OPUS voice notes, and PDFs without uploading anything." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://oathanrex.github.io/whatsapp-chat-viewer/" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#00a884" />
   <meta name="google-site-verification" content="5hxLY84z6lG9_NzHmw2XZzq8nD0N1M-Xa219T2eCLSc" />
-  <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-YE0GWFJ0NB"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -15,10 +18,6 @@
     gtag('js', new Date());
     gtag('config', 'G-YE0GWFJ0NB');
   </script>
-  <link rel="canonical" href="https://oathanrex.github.io/whatsapp-chat-viewer/" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="theme-color" content="#00a884" />
 
   <meta property="og:type" content="website" />
   <meta property="og:title" content="WhatsApp Chat Viewer: Offline ZIP and TXT Backup Reader" />
@@ -113,7 +112,7 @@
         </svg>
         <span>WhatsApp Chat Viewer</span>
       </a>
-      <span class="privacy-pill" title="All parsing runs locally in your browser">Offline • Zero Uploads</span>
+      <span class="privacy-pill" title="All parsing runs locally in your browser">Offline · Zero Uploads</span>
     </div>
     <nav class="top-actions" aria-label="Primary actions">
       <a class="btn btn-link" href="https://perspectivefix.app" target="_blank" rel="noopener noreferrer" title="Fix tilted document and receipt photos">PerspectiveFix</a>
@@ -122,8 +121,12 @@
         Buy Me a Coffee
       </a>
       <button class="btn btn-ghost" id="demoBtn" type="button">Sample Chat</button>
+      <button class="btn btn-ghost" id="guideTopBtn" type="button" title="How to export, features, FAQ, and offline privacy">Guide &amp; FAQ</button>
       <button class="icon-btn shortcuts-btn" id="shortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/></svg>
+      </button>
+      <button class="icon-btn lock-toggle-btn" id="appLockBtn" type="button" aria-label="Vault passcode lock" title="Passcode lock &amp; vault privacy (Ctrl+Shift+L)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </button>
       <button class="icon-btn sound-toggle-btn" id="soundToggleBtn" type="button" aria-pressed="true" aria-label="Mute message sound effects" title="Message sounds: On (M)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
@@ -157,6 +160,13 @@
           <span>WhatsApp Viewer</span>
         </div>
         <div class="mobile-chats-top-actions">
+          <button class="btn btn-ghost btn-sm mobile-sidebar-demo-btn" id="mobileSidebarDemoBtn" type="button" title="Load sample conversation">Sample</button>
+          <button class="icon-btn mobile-action-btn lock-toggle-btn" id="mobileSidebarLockBtn" type="button" aria-label="Passcode lock" title="Passcode lock">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+          <button class="icon-btn mobile-action-btn" id="mobileSidebarGuideBtn" type="button" aria-label="Tutorial, FAQ and privacy guide" title="Guide &amp; FAQ">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+          </button>
           <button class="icon-btn mobile-action-btn sound-toggle-btn" id="mobileSidebarSoundBtn" type="button" aria-pressed="true" aria-label="Mute message sound effects" title="Message sounds: On">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           </button>
@@ -182,9 +192,9 @@
       </div>
 
       <div class="sidebar-view" id="sidebarChatsView" role="tabpanel" aria-labelledby="sidebarTabChats">
-        <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Drop WhatsApp ZIP or TXT files here">
-          <strong>Drop WhatsApp .zip or .txt</strong>
-          <span>Load one or more exported chats</span>
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Drop WhatsApp ZIP, TXT, or encrypted WABACKUP files here">
+          <strong>Drop .zip, .txt, or .wabackup</strong>
+          <span>Auto-merges matching chats seamlessly</span>
         </div>
         <div class="sidebar-archive-bar" id="sidebarArchiveBar" hidden>
           <span class="sidebar-archive-meta" id="sidebarArchiveMeta">0 chats</span>
@@ -197,7 +207,21 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
               <span id="exportAllZipLabel">Export All ZIP</span>
             </button>
+            <button class="btn btn-ghost btn-sm btn-icon-label vault-clear-btn" id="clearVaultBtn" type="button" title="Clear locally cached offline backups from browser storage" hidden>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              <span>Vault</span>
+            </button>
           </div>
+        </div>
+        <div class="sidebar-search-wrap" id="sidebarSearchWrap" hidden>
+          <div class="sidebar-search-box">
+            <svg class="sidebar-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="sidebarSearchInput" type="search" placeholder="Filter chats or search all messages… (Ctrl+Shift+F)" aria-label="Filter chats and search across all loaded chats" autocomplete="off" />
+            <button class="sidebar-search-clear" id="sidebarSearchClearBtn" type="button" aria-label="Clear sidebar search" title="Clear search" hidden>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="sidebar-search-status" id="sidebarSearchStatus" hidden></div>
         </div>
         <div class="sidebar-tag-bar" id="sidebarTagFilterBar" role="tablist" aria-label="Filter chats by tag" hidden></div>
         <div class="chat-list-stage">
@@ -208,24 +232,37 @@
         </div>
         <div class="sidebar-stats" id="sidebarStats" hidden>
           <div class="sidebar-stats-head">
-            <span class="sidebar-stats-title">Chat Summary</span>
+            <button class="sidebar-overview-toggle" id="sidebarStatsToggleBtn" type="button" aria-expanded="true" aria-controls="sidebarStatsCollapse" title="Expand or collapse chat overview">
+              <span class="sidebar-stats-title">Chat Overview</span>
+              <svg class="sidebar-overview-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
             <div class="sidebar-stats-actions">
               <button class="sidebar-stats-link" id="sidebarGalleryBtn" type="button">Gallery</button>
               <span class="sep-dot" aria-hidden="true">·</span>
               <button class="sidebar-stats-link" id="sidebarAnalyticsBtn" type="button" title="Toggle interactive peak hours &amp; activity heatmap widget">Heatmap</button>
               <span class="sep-dot" aria-hidden="true">·</span>
-              <button class="sidebar-stats-link" id="sidebarWordCloudBtn" type="button">Word Cloud</button>
+              <button class="sidebar-stats-link" id="sidebarWordCloudBtn" type="button">Cloud</button>
               <span class="sep-dot" aria-hidden="true">·</span>
               <button class="sidebar-stats-link" id="sidebarStatsBtn" type="button">Stats</button>
             </div>
           </div>
-          <div class="sidebar-stats-grid" id="sidebarStatsBody"></div>
-          <div class="sidebar-stats-media" id="sidebarStatsMedia"></div>
-          <div class="sidebar-stats-peak" id="sidebarStatsPeak" hidden></div>
-          <button class="btn btn-sm sidebar-pdf-export-btn" id="sidebarExportPdfBtn" type="button" title="Export chat analytics, activity timeline, and participant breakdown charts as a clean PDF report">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
-            <span data-btn-label>Export Analytics PDF</span>
-          </button>
+          <div class="sidebar-stats-collapse" id="sidebarStatsCollapse">
+            <div class="sidebar-stats-grid" id="sidebarStatsBody"></div>
+            <div class="sidebar-overview-meta" id="sidebarStatsMeta" hidden></div>
+            <div class="sidebar-stats-media" id="sidebarStatsMedia"></div>
+            <div class="sidebar-top-participants" id="sidebarStatsParticipants" hidden></div>
+            <div class="sidebar-stats-peak" id="sidebarStatsPeak" hidden></div>
+          </div>
+          <div class="sidebar-export-actions">
+            <button class="btn btn-sm sidebar-pdf-export-btn" id="sidebarExportPdfBtn" type="button" title="Export chat analytics, activity timeline, and participant breakdown charts as a clean PDF report">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+              <span data-btn-label>Analytics PDF</span>
+            </button>
+            <button class="btn btn-ghost btn-sm sidebar-full-export-btn" id="sidebarFullExportBtn" type="button" title="Export full chat as PDF, Word (.docx), Interactive HTML, JSON, or Markdown">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Full Export</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -280,7 +317,7 @@
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
     <div class="mobile-tools-backdrop" id="mobileToolsBackdrop" aria-hidden="true"></div>
 
-    <section class="chat-pane" aria-label="Chat conversation">
+    <section class="chat-pane" id="chatPane" aria-label="Chat conversation">
       <div class="chat-header" id="chatHeader" hidden>
         <div class="chat-header-top">
           <button class="icon-btn mobile-only mobile-back-btn" id="mobileBackBtn" type="button" aria-label="Back to chats" title="Chats">
@@ -298,17 +335,28 @@
             </div>
             <p id="chatSubtitle">0 messages</p>
           </div>
+          <div class="chat-header-quick-actions" aria-label="Header quick actions">
+            <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle active" id="bgPatternToggleBtn" type="button" aria-pressed="true" data-bg-state="enabled" title="Toggle WhatsApp doodle chat background pattern between enabled and transparent (B)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1"/><circle cx="15.5" cy="9" r="1"/><path d="M8.5 14.5c1.2 1.2 2.4 1.6 3.5 1.6s2.3-.4 3.5-1.6"/></svg>
+              <span data-bg-label>Doodle BG: On</span>
+            </button>
+            <button class="btn btn-primary btn-sm btn-icon-label header-pdf-btn" id="printBtn" type="button" title="Export complete current chat from start to end as a WhatsApp-styled PDF (Shift+Click to print)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+              <span data-btn-label>Full PDF</span>
+            </button>
+          </div>
           <div class="mobile-chat-actions mobile-only" aria-label="Quick chat actions">
-            <button class="icon-btn mobile-action-btn sound-toggle-btn" id="mobileChatSoundBtn" type="button" aria-pressed="true" aria-label="Mute message sound effects" title="Message sounds: On">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <button class="btn btn-sm mobile-export-pill" id="mobileFullPdfBtn" type="button" aria-label="Export full chat PDF" title="Full PDF export">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-btn-label>PDF</span>
+            </button>
+            <button class="icon-btn mobile-action-btn bg-pattern-icon-btn active" id="mobileBgPatternBtn" type="button" aria-pressed="true" aria-label="Toggle WhatsApp doodle background pattern" title="Doodle background: On (tap for transparent)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1"/><circle cx="15.5" cy="9" r="1"/><path d="M8.5 14.5c1.2 1.2 2.4 1.6 3.5 1.6s2.3-.4 3.5-1.6"/></svg>
             </button>
             <button class="icon-btn mobile-action-btn" id="mobileSearchBtn" type="button" aria-label="Search chat" aria-pressed="false" title="Search chat">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </button>
-            <button class="icon-btn mobile-action-btn" id="mobileGalleryBtn" type="button" aria-label="Open media gallery" title="Media Gallery">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-            </button>
-            <button class="icon-btn mobile-action-btn" id="mobileMoreBtn" type="button" aria-label="Chat tools and filters" aria-expanded="false" title="Tools &amp; Filters">
+            <button class="icon-btn mobile-action-btn" id="mobileMoreBtn" type="button" aria-label="Chat tools, exports and filters" aria-expanded="false" title="Exports, Tools &amp; Filters">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg>
             </button>
           </div>
@@ -317,27 +365,100 @@
           <div class="mobile-sheet-head mobile-only" id="mobileSheetHead">
             <span class="mobile-sheet-handle" aria-hidden="true"></span>
             <div class="mobile-sheet-title-row">
-              <strong>Chat Tools &amp; Filters</strong>
-              <button class="btn btn-ghost btn-sm" id="mobileSheetCloseBtn" type="button">Done</button>
+              <strong>Chat Menu &amp; Exports</strong>
+              <div class="mobile-sheet-title-actions">
+                <button class="icon-btn mobile-action-btn sound-toggle-btn" id="mobileChatSoundBtn" type="button" aria-pressed="true" aria-label="Mute message sound effects" title="Message sounds: On">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                </button>
+                <button class="btn btn-ghost btn-sm" id="mobileSheetCloseBtn" type="button">Done</button>
+              </div>
             </div>
           </div>
+          <section class="mobile-menu-section mobile-menu-exports mobile-only" aria-label="Export chat options">
+            <div class="mobile-menu-section-head">Export Chat</div>
+            <div class="mobile-export-primary-grid">
+              <button class="btn btn-primary btn-sm btn-icon-label" id="mobileSheetPdfBtn" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+                <span data-btn-label>Full PDF</span>
+              </button>
+              <button class="btn btn-ghost btn-sm btn-icon-label" id="mobileSheetExportBackupBtn" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>All Formats</span>
+              </button>
+            </div>
+            <div class="mobile-export-formats-grid">
+              <button class="btn btn-ghost btn-sm" id="mobileSheetDocxBtn" type="button">Word</button>
+              <button class="btn btn-ghost btn-sm" id="mobileSheetHtmlBtn" type="button">HTML</button>
+              <button class="btn btn-ghost btn-sm" id="mobileSheetTxtBtn" type="button">TXT</button>
+              <button class="btn btn-ghost btn-sm" id="mobileSheetJsonBtn" type="button">JSON</button>
+              <button class="btn btn-ghost btn-sm" id="mobileSheetStarredBtn" type="button">Export Starred</button>
+              <button class="btn btn-ghost btn-sm" id="mobileSheetAnalyticsPdfBtn" type="button">Analytics PDF</button>
+            </div>
+          </section>
+          <div class="mobile-menu-section-head mobile-menu-filters-head mobile-only">Search &amp; Filters</div>
           <div class="controls-group controls-group-filters">
-            <label class="ctrl-label">
-              Me:
-              <select id="meSelect" aria-label="Select your sender name"></select>
-            </label>
-            <select id="filterSelect" aria-label="Filter messages">
-              <option value="all">All</option>
-              <option value="starred">Starred</option>
-              <option value="media">Media &amp; Docs</option>
-              <option value="links">Links</option>
-              <option value="reactions">With Reactions</option>
-            </select>
-            <select id="senderFilterSelect" aria-label="Filter by sender">
-              <option value="">All Senders</option>
-            </select>
+            <div class="desktop-menu-slot" id="desktopFiltersSlot">
+              <button class="btn btn-ghost btn-sm btn-icon-label desktop-menu-trigger desktop-only" id="desktopFiltersMenuBtn" type="button" aria-expanded="false" aria-controls="desktopFiltersPanel" title="Filter by sender, media, dates, starred, and message alignment">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span>Filters</span>
+                <span class="btn-count" id="desktopFiltersBadge" hidden>0</span>
+              </button>
+              <div class="desktop-menu-panel desktop-filters-panel" id="desktopFiltersPanel">
+                <div class="desktop-menu-head desktop-only">
+                  <strong>Filter &amp; View</strong>
+                  <button class="btn btn-ghost btn-sm" id="desktopResetFiltersBtn" type="button">Reset</button>
+                </div>
+                <label class="ctrl-label">
+                  Me:
+                  <select id="meSelect" aria-label="Select your sender name"></select>
+                </label>
+                <select id="filterSelect" aria-label="Filter messages">
+                  <option value="all">All</option>
+                  <option value="starred">Starred</option>
+                  <option value="media">Media &amp; Docs</option>
+                  <option value="links">Links</option>
+                  <option value="reactions">With Reactions</option>
+                </select>
+                <select id="senderFilterSelect" aria-label="Filter by sender">
+                  <option value="">All Senders</option>
+                </select>
+                <div class="date-filter-wrap" id="dateFilterWrap">
+                  <button class="btn btn-ghost btn-sm btn-icon-label date-filter-btn" id="dateFilterBtn" type="button" aria-expanded="false" aria-controls="dateFilterPanel" title="Filter messages by specific month or custom date range">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Dates</span>
+                    <span class="btn-count" id="dateFilterBadge" hidden>0</span>
+                  </button>
+                  <div class="date-filter-panel" id="dateFilterPanel" role="dialog" aria-label="Filter by month and date range" hidden>
+                    <div class="date-filter-panel-head">
+                      <strong>Date Range &amp; Month</strong>
+                      <button class="btn btn-ghost btn-sm" id="clearDateFilterBtn" type="button" disabled>Clear</button>
+                    </div>
+                    <label class="date-filter-field">
+                      <span>Month / Year</span>
+                      <select id="filterMonthSelect" aria-label="Filter messages by month or year">
+                        <option value="">All Months</option>
+                      </select>
+                    </label>
+                    <div class="date-filter-range-grid">
+                      <label class="date-filter-field">
+                        <span>From date</span>
+                        <input type="date" id="filterStartDate" aria-label="Filter from date" />
+                      </label>
+                      <label class="date-filter-field">
+                        <span>To date</span>
+                        <input type="date" id="filterEndDate" aria-label="Filter to date" />
+                      </label>
+                    </div>
+                    <p class="date-filter-hint">Applies to live chat view, search, and Filtered View exports.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="search-box-wrap" id="searchBoxWrap">
               <input id="searchInput" type="search" placeholder="Search chat… (Ctrl+K)" aria-label="Search messages" autocomplete="off" aria-autocomplete="list" aria-controls="searchHistoryDropdown" />
+              <button class="search-clear-btn" id="searchClearBtn" type="button" aria-label="Clear search" title="Clear search (Esc)" hidden>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
               <div class="search-nav-wrap" id="searchNavWrap" hidden>
                 <span class="search-match-count" id="searchMatchCount">0 / 0</span>
                 <button class="search-nav-btn" id="searchPrevBtn" type="button" aria-label="Previous search match" title="Previous match (Shift+Enter)">
@@ -351,47 +472,107 @@
             </div>
           </div>
           <div class="controls-group controls-group-actions">
-            <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="pinChatBtn" type="button" aria-pressed="false" title="Pin or unpin this chat to the top of the sidebar (P)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
-              <span data-pin-label>Pin Chat</span>
-            </button>
-            <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="starredFilterBtn" type="button" aria-pressed="false" title="Filter starred messages">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              <span>Starred</span>
-              <span class="btn-count" id="starredCountBadge" hidden>0</span>
-            </button>
-            <button class="btn btn-ghost btn-sm btn-icon-label" id="exportStarredBtn" type="button" title="Preview &amp; export only starred messages as a clean summary list or PDF">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-              <span>Export Starred</span>
-            </button>
-            <button class="btn btn-ghost btn-sm btn-icon-label" id="compareChatsBtn" type="button" title="Compare two loaded chat backups side by side">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></svg>
-              <span>Compare</span>
-            </button>
-            <button class="btn btn-ghost btn-sm btn-icon-label" id="galleryBtn" type="button" title="Browse all photos and videos in a visual gallery &amp; lightbox">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-              <span>Gallery</span>
-            </button>
-            <button class="btn btn-ghost btn-sm btn-icon-label" id="voiceNotesBtn" type="button" title="Open continuous voice note playlist in sidebar">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-              <span>Voice Notes</span>
-            </button>
-            <button class="btn btn-ghost btn-sm btn-toggle active" id="autoScrollToggleBtn" type="button" aria-pressed="true" title="Toggle automatic scroll to latest message when loading chats">Auto-scroll: On</button>
-            <button class="btn btn-ghost btn-sm btn-toggle active" id="reactionsToggleBtn" type="button" aria-pressed="true" title="Show or hide emoji reaction tags">Reactions: On</button>
-            <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="analyticsWidgetBtn" type="button" aria-pressed="false" title="Toggle interactive peak hours &amp; daily activity heatmap widget (A)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>
-              <span>Heatmap</span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="statsBtn" type="button" title="View chat summary statistics &amp; activity timeline">Stats</button>
-            <button class="btn btn-ghost btn-sm" id="wordCloudBtn" type="button" title="Visualize most frequently used words">Word Cloud</button>
-            <button class="btn btn-ghost btn-sm btn-icon-label" id="exportDialogBtn" type="button" title="Export chat backup with format presets (Plain-Text, Markdown, Timestamped CSV, WhatsApp TXT, JSON)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Export Backup</span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="exportTxtBtn" type="button" title="Quick download standard WhatsApp .txt format">Export TXT</button>
-            <button class="btn btn-ghost btn-sm" id="exportJsonBtn" type="button" title="Quick download structured JSON">Export JSON</button>
-            <button class="btn btn-ghost btn-sm" id="printBtn" type="button" title="Print or save as PDF">PDF</button>
+            <div class="desktop-menu-slot" id="desktopToolsSlot">
+              <button class="btn btn-ghost btn-sm btn-icon-label desktop-menu-trigger desktop-only" id="desktopToolsMenuBtn" type="button" aria-expanded="false" aria-controls="desktopToolsPanel" title="Gallery, Voice Notes, Heatmap, Stats, Word Cloud, Compare, and Reading options">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                <span>Tools &amp; View</span>
+              </button>
+              <div class="desktop-menu-panel desktop-tools-panel" id="desktopToolsPanel">
+                <div class="desktop-menu-section-label desktop-only">Insights &amp; Media</div>
+                <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="pinChatBtn" type="button" aria-pressed="false" title="Pin or unpin this chat to the top of the sidebar (P)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                  <span data-pin-label>Pin Chat</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="starredFilterBtn" type="button" aria-pressed="false" title="Filter starred messages">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  <span>Starred</span>
+                  <span class="btn-count" id="starredCountBadge" hidden>0</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-icon-label" id="compareChatsBtn" type="button" title="Compare two loaded chat backups side by side">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></svg>
+                  <span>Compare</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-icon-label" id="galleryBtn" type="button" title="Browse all photos and videos in a visual gallery &amp; lightbox">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                  <span>Gallery</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-icon-label" id="voiceNotesBtn" type="button" title="Open continuous voice note playlist in sidebar">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                  <span>Voice Notes</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-icon-label btn-toggle" id="analyticsWidgetBtn" type="button" aria-pressed="false" title="Toggle interactive peak hours &amp; daily activity heatmap widget (A)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>
+                  <span>Heatmap</span>
+                </button>
+                <button class="btn btn-ghost btn-sm" id="statsBtn" type="button" title="View chat summary statistics, response times &amp; link directory">Stats</button>
+                <button class="btn btn-ghost btn-sm" id="wordCloudBtn" type="button" title="Visualize most frequently used words">Word Cloud</button>
+                <button class="btn btn-ghost btn-sm btn-icon-label" id="toolsLockBtn" type="button" title="Configure passcode lock or lock the vault now (Ctrl+Shift+L)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span data-lock-label>Vault Lock</span>
+                </button>
+                <div class="desktop-menu-section-label desktop-only">Reading Preferences</div>
+                <button class="btn btn-ghost btn-sm btn-toggle active" id="autoScrollToggleBtn" type="button" aria-pressed="true" title="Toggle automatic scroll to latest message when loading chats">Auto-scroll: On</button>
+                <button class="btn btn-ghost btn-sm btn-toggle active" id="reactionsToggleBtn" type="button" aria-pressed="true" title="Show or hide emoji reaction tags">Reactions: On</button>
+                <button class="btn btn-ghost btn-sm btn-toggle" id="paginationToggleBtn" type="button" aria-pressed="false" title="Show or hide bottom page-by-page navigation bar">Pagination: Off</button>
+                <div class="font-size-control" id="msgFontSizeControl" role="group" aria-label="Message text size and scaling">
+                  <span class="font-size-label" aria-hidden="true">Aa</span>
+                  <div class="font-size-presets">
+                    <button class="font-size-btn" type="button" data-font-size="sm" aria-pressed="false" title="Small message text">S</button>
+                    <button class="font-size-btn active" type="button" data-font-size="md" aria-pressed="true" title="Default message text">M</button>
+                    <button class="font-size-btn" type="button" data-font-size="lg" aria-pressed="false" title="Large message text">L</button>
+                    <button class="font-size-btn" type="button" data-font-size="xl" aria-pressed="false" title="Extra large message text">XL</button>
+                  </div>
+                  <div class="font-size-slider-wrap">
+                    <input class="font-size-slider" id="msgFontScaleSlider" type="range" min="11" max="22" step="0.5" value="13.5" aria-label="Scale message text size" title="Slide to fine-tune message text size (11px - 22px)" />
+                    <span class="font-size-readout" id="msgFontSizeReadout" aria-live="polite">13.5px</span>
+                  </div>
+                </div>
+                <button class="btn btn-ghost btn-sm btn-icon-label mobile-only" id="mobileSheetTagsBtn" type="button">Chat Tags</button>
+                <button class="btn btn-ghost btn-sm btn-toggle mobile-only active" id="mobileSheetBgBtn" type="button" aria-pressed="true">Doodle BG: On</button>
+              </div>
+            </div>
+            <div class="desktop-menu-slot" id="desktopExportSlot">
+              <button class="btn btn-ghost btn-sm btn-icon-label desktop-menu-trigger desktop-only" id="desktopExportMenuBtn" type="button" aria-expanded="false" aria-controls="desktopExportPanel" title="Export chat in PDF, Word, HTML, TXT, JSON, Starred, or anonymized privacy mode">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="desktop-menu-panel desktop-export-panel" id="desktopExportPanel">
+                <div class="desktop-menu-section-label desktop-only">Quick &amp; Private Export</div>
+                <button class="btn btn-ghost btn-sm btn-icon-label" id="exportDialogBtn" type="button" title="Export chat backup with format presets, scope &amp; privacy redaction">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span>Export &amp; Privacy…</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-icon-label" id="exportStarredBtn" type="button" title="Preview &amp; export only starred messages as a clean summary list or PDF">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                  <span>Export Starred</span>
+                </button>
+                <button class="btn btn-ghost btn-sm" id="exportDocxBtn" type="button" title="Download complete chat from start to end as a Microsoft Word (.docx) file">Word (.docx)</button>
+                <button class="btn btn-ghost btn-sm btn-icon-label" id="exportHtmlBtn" type="button" title="Download offline standalone interactive HTML chat viewer (.html)">HTML Viewer</button>
+                <button class="btn btn-ghost btn-sm" id="exportTxtBtn" type="button" title="Quick download standard WhatsApp .txt format">WhatsApp TXT</button>
+                <button class="btn btn-ghost btn-sm" id="exportJsonBtn" type="button" title="Quick download structured JSON">JSON</button>
+              </div>
+            </div>
           </div>
+        </div>
+        <div class="header-month-bar" id="headerMonthBar" aria-label="Quick month filter and jump" hidden>
+          <div class="header-month-lead">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span class="header-month-label">Jump month</span>
+          </div>
+          <div class="header-month-steppers" role="group" aria-label="Step between months">
+            <button class="header-month-step-btn" id="headerMonthPrevBtn" type="button" aria-label="Older month" title="Older month">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button class="header-month-step-btn" id="headerMonthNextBtn" type="button" aria-label="Newer month" title="Newer month">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <div class="header-month-chips" id="headerMonthChips" role="group" aria-label="Quick month shortcuts"></div>
+          <select class="header-month-select" id="headerMonthQuickSelect" aria-label="Select month or year">
+            <option value="">All Months</option>
+          </select>
+          <button class="header-month-clear-btn" id="headerMonthClearBtn" type="button" title="Show all dates" hidden>Reset</button>
         </div>
       </div>
 
@@ -403,70 +584,204 @@
         <div id="chatAnalyticsMount"></div>
       </section>
 
-      <div class="messages" id="messages" hidden></div>
+      <div class="messages-stage" id="messagesStage" hidden>
+        <button class="floating-date-pill" id="floatingScrollDate" type="button" title="Jump to any date in this chat" hidden></button>
+        <div class="messages" id="messages"></div>
 
-      <button class="jump-latest-btn" id="jumpLatestBtn" type="button" aria-label="Jump to latest message" title="Jump to latest message" hidden>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-        <span id="jumpLatestLabel">Latest</span>
-        <span class="jump-unread-badge" id="jumpUnreadBadge" hidden></span>
-      </button>
+        <button class="jump-latest-btn" id="jumpLatestBtn" type="button" aria-label="Jump to latest message" title="Jump to latest message" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          <span id="jumpLatestLabel">Latest</span>
+          <span class="jump-unread-badge" id="jumpUnreadBadge" hidden></span>
+        </button>
+      </div>
+
+      <footer class="chat-pagination-bar" id="chatPaginationBar" aria-label="Message view and pagination" hidden>
+        <div class="chat-readonly-note">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Archive is read-only — messages stay offline on your device</span>
+        </div>
+        <div class="chat-page-controls">
+          <div class="chat-page-nav" id="chatPageNavGroup">
+            <button class="btn btn-ghost btn-sm page-nav-btn" id="pagePrevBtn" type="button" aria-label="Previous page">Previous</button>
+            <span class="page-status-label" id="pageStatusLabel">Page 1 of 1</span>
+            <button class="btn btn-ghost btn-sm page-nav-btn" id="pageNextBtn" type="button" aria-label="Next page">Next</button>
+          </div>
+          <label class="page-size-wrap" title="Switch between continuous scroll and paged chunks for ultra-fast navigation in large chats">
+            <span class="sr-only">Messages per page</span>
+            <select id="pageSizeSelect" aria-label="Messages per page">
+              <option value="all">All messages</option>
+              <option value="50">50 per page</option>
+              <option value="100">100 per page</option>
+              <option value="250">250 per page</option>
+            </select>
+          </label>
+          <form class="page-jump-form" id="pageJumpForm">
+            <label class="page-jump-label" for="pageJumpInput">Go to:</label>
+            <input class="page-jump-input" id="pageJumpInput" type="number" min="1" step="1" inputmode="numeric" aria-label="Page number" placeholder="1" />
+            <button class="btn btn-primary btn-sm page-jump-btn" id="pageJumpBtn" type="submit">Go</button>
+          </form>
+          <button class="btn btn-ghost btn-sm page-hide-btn" id="pageCloseBtn" type="button" aria-label="Hide bottom pagination bar and return to continuous scroll" title="Hide pagination bar (continuous scroll)">×</button>
+        </div>
+      </footer>
 
       <div class="empty-state" id="emptyState">
-        <div class="empty-card">
-          <h1>Read Exported WhatsApp Backups Offline in Your Browser</h1>
-          <p>Opening a 40 MB WhatsApp chat <code>.txt</code> in Notepad is painful, and uploading private chats to random websites is a privacy risk. Drop your exported <strong>.zip</strong> or <strong>.txt</strong> here to read messages, play MP4 videos and OPUS voice notes, and open PDFs locally on your device.</p>
-          <div class="empty-cta">
-            <button class="btn btn-primary" id="pickMainBtn" type="button">Select .zip / .txt File</button>
-            <button class="btn btn-ghost" id="demoMainBtn" type="button">Load Sample Chat</button>
-          </div>
-          <ul class="trust-row">
-            <li>✓ Android &amp; iOS Exports</li>
-            <li>✓ Inline Video &amp; Voice Notes</li>
-            <li>✓ PDF Preview &amp; Search</li>
-          </ul>
+        <div class="onboarding-shell">
+          <section class="onboarding-hero">
+            <div class="onboarding-hero-copy">
+              <div class="onboarding-meta-line">
+                <span>100% browser-local</span>
+                <span aria-hidden="true">·</span>
+                <span>0 bytes uploaded</span>
+                <span aria-hidden="true">·</span>
+                <span>Unlimited full PDF &amp; Word exports</span>
+              </div>
+              <h1>Read Exported WhatsApp Backups Privately in Your Browser</h1>
+              <p>Open any Android or iOS WhatsApp export (<code>.zip</code> or <code>.txt</code>) with authentic chat bubbles, inline photos, MP4 videos, OPUS voice notes, PDF previews, and interactive analytics — all locally on your device.</p>
+              <div class="onboarding-drop-card" id="emptyDropCard" role="button" tabindex="0" aria-label="Choose or drop WhatsApp .zip or .txt export">
+                <div class="onboarding-drop-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                </div>
+                <div class="onboarding-drop-text">
+                  <strong>Drag &amp; drop your WhatsApp export here</strong>
+                  <span>Supports <code>.txt</code> or <code>.zip</code> with media — stays completely offline</span>
+                </div>
+                <button class="btn btn-primary" id="pickMainBtn" type="button">Choose .zip / .txt</button>
+              </div>
+              <div class="onboarding-quick-actions">
+                <button class="btn btn-ghost" id="demoMainBtn" type="button">Try Sample Chat</button>
+                <button class="btn btn-ghost" id="emptyGuideBtn" type="button">How to Export from WhatsApp</button>
+              </div>
+            </div>
+
+            <div class="onboarding-preview-card" aria-hidden="true">
+              <div class="preview-window-bar">
+                <span class="preview-window-title">Offline Workspace Preview</span>
+                <span class="preview-window-stat">0 bytes uploaded</span>
+              </div>
+              <div class="preview-bubble-stream">
+                <div class="preview-date-chip">14 June 2026</div>
+                <div class="preview-msg preview-in">
+                  <span class="preview-sender">Sofia</span>
+                  <p>Uploaded the Paris trip receipts and voice notes from the station.</p>
+                  <span class="preview-time">09:41</span>
+                </div>
+                <div class="preview-msg preview-out">
+                  <p>Got all 3 PDFs cleanly — exporting the full archive now.</p>
+                  <span class="preview-time">09:43</span>
+                </div>
+                <div class="preview-doc-row">
+                  <span class="preview-doc-badge">PDF</span>
+                  <div class="preview-doc-info">
+                    <strong>Itinerary_June.pdf</strong>
+                    <span>4 pages · 174 KB · Offline preview</span>
+                  </div>
+                </div>
+              </div>
+              <div class="preview-window-foot">
+                <span>Full PDF, Word (.docx), HTML &amp; ZIP</span>
+                <span>No message cap</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="onboarding-section" aria-label="Quick start guide">
+            <div class="onboarding-section-head">
+              <h2>From WhatsApp to a searchable archive in under a minute</h2>
+              <p>No app install, no sign-up, and no server uploads.</p>
+            </div>
+            <div class="onboarding-steps-grid">
+              <article class="onboarding-step-card">
+                <span class="onboarding-step-num">01</span>
+                <h3>Export from WhatsApp</h3>
+                <p>Open any conversation, tap <strong>Export chat</strong>, and pick <strong>Include media</strong> for photos, videos, voice notes, and PDFs.</p>
+                <div class="onboarding-platform-hints">
+                  <div><strong>Android</strong><span>Menu (⋮) → More → Export chat</span></div>
+                  <div><strong>iPhone</strong><span>Contact / Group name → Export Chat</span></div>
+                </div>
+              </article>
+              <article class="onboarding-step-card">
+                <span class="onboarding-step-num">02</span>
+                <h3>Drop .txt or .zip here</h3>
+                <p>Your browser unpacks the archive locally using native <code>DecompressionStream</code> and indexes media in memory or the offline IndexedDB vault.</p>
+              </article>
+              <article class="onboarding-step-card">
+                <span class="onboarding-step-num">03</span>
+                <h3>Analyze &amp; export full copies</h3>
+                <p>Filter by sender or date range, inspect hourly heatmaps, browse the media gallery, or export the entire thread from start to end.</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="onboarding-section" aria-label="Core capabilities">
+            <div class="onboarding-section-head">
+              <h2>Built for long, media-heavy archives</h2>
+              <p>Everything stays responsive on desktop and phones — even across tens of thousands of messages.</p>
+            </div>
+            <div class="onboarding-features-grid">
+              <article class="onboarding-feature-card">
+                <h3>Authentic Chat Thread</h3>
+                <p>Original incoming/outgoing alignment, sender color-coding, emoji reactions, starred bookmarks, and paged or continuous scrolling.</p>
+              </article>
+              <article class="onboarding-feature-card">
+                <h3>Inline Photos, Video &amp; OPUS Voice</h3>
+                <p>Watch MP4s, inspect PDF documents, and scrub OPUS voice notes with variable playback speeds and a continuous audio deck.</p>
+              </article>
+              <article class="onboarding-feature-card">
+                <h3>Instant Search &amp; Date Filters</h3>
+                <p>Pinpoint keywords across thousands of messages, narrow by month or custom date range, and jump directly to matching moments.</p>
+              </article>
+              <article class="onboarding-feature-card">
+                <h3>Peak Hours &amp; Activity Heatmaps</h3>
+                <p>Interactive daily calendar heatmaps, 7×24 activity matrices, hourly trends, word clouds, and clickable participant breakdowns.</p>
+              </article>
+              <article class="onboarding-feature-card">
+                <h3>All Media Gallery &amp; Lightbox</h3>
+                <p>Filter shared files by Photos, Videos, Docs, Links, Voice, or extension — zoom, rotate 90°, and jump back to message context.</p>
+              </article>
+              <article class="onboarding-feature-card">
+                <h3>Unlimited Offline Exports</h3>
+                <p>Generate complete start-to-end PDFs, Evidence Logs, Word (.docx), standalone HTML viewers, CSV, JSON, and Markdown ZIP bundles.</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="onboarding-section onboarding-faq-section" aria-label="Frequently asked questions">
+            <div class="onboarding-section-head">
+              <h2>Frequently asked questions</h2>
+              <p>Need detailed Android &amp; iOS steps? Open the <button class="inline-text-link" id="emptyOpenGuideLink" type="button">Tutorial &amp; Privacy Guide</button>.</p>
+            </div>
+            <div class="onboarding-faq-list">
+              <details open>
+                <summary>Is it really private? Are my chats uploaded anywhere?</summary>
+                <p>Yes, everything runs 100% locally inside your browser tab using <code>DecompressionStream</code> and temporary local <code>Blob</code> URLs. Not a single message or photo leaves your device, even when exporting PDFs or Word documents.</p>
+              </details>
+              <details>
+                <summary>Should I export .txt or .zip from WhatsApp?</summary>
+                <p>Choose <strong>Include media (.zip)</strong> if you want photos, videos, voice notes, and PDFs to appear inline. A <strong>Without media (.txt)</strong> export opens cleanly too and marks omitted attachments clearly.</p>
+              </details>
+              <details>
+                <summary>How is full PDF / Word export unlimited without a paywall?</summary>
+                <p>Because document rendering happens directly on your device rather than a paid remote server, you can export 100% of any conversation — from the first message to the last — as PDF, Evidence Log, Word (.docx), Interactive HTML, or JSON + Markdown.</p>
+              </details>
+              <details>
+                <summary>Can this open encrypted msgstore.db.crypt14 or crypt15 backups?</summary>
+                <p>No. Encrypted local SQLite backups require your 64-digit key and an offline decryption tool first. Use WhatsApp's built-in <em>Export chat</em> option to create a <code>.zip</code> or <code>.txt</code> archive for instant reading.</p>
+              </details>
+            </div>
+          </section>
         </div>
       </div>
     </section>
   </main>
 
-  <section class="guide-section" aria-label="User Guide and FAQ">
-    <div class="guide-container">
-      <article class="guide-card">
-        <h2>Why Read Backups Locally Instead of Uploading Them</h2>
-        <p class="guide-lead">Most online chat viewers ask you to upload your archive to a remote server before rendering it. That exposes phone numbers, bank receipts, and private photos.</p>
-        <ol>
-          <li>Open WhatsApp and navigate to the conversation you want to archive.</li>
-          <li>Tap <strong>Menu (⋮) → More → Export chat</strong> and pick <strong>Include media</strong> to save a <code>.zip</code> archive.</li>
-          <li>Drop that <code>.zip</code> or <code>.txt</code> file into this page. Your browser extracts it in memory using <code>DecompressionStream</code> and never sends a byte over the network.</li>
-        </ol>
-        <p class="guide-promo">Got crooked document photos or skewed receipts inside your chats? Fix them locally in your browser with <a href="https://perspectivefix.app" target="_blank" rel="noopener noreferrer">PerspectiveFix</a>.</p>
-      </article>
-
-      <article class="guide-card">
-        <h2>Frequently Asked Questions</h2>
-        <details open>
-          <summary>Are my WhatsApp chat backups uploaded to a server?</summary>
-          <p>No. Extraction runs in your browser tab via <code>DecompressionStream</code> and media renders from temporary local <code>Blob</code> URLs. Once the page loads, you can turn off Wi-Fi and it still works.</p>
-        </details>
-        <details>
-          <summary>Which formats and attachments work?</summary>
-          <p>Both Android (<code>DD/MM/YYYY, HH:MM - Name: Msg</code>) and iOS (<code>[DD/MM/YYYY, HH:MM:SS] Name: Msg</code>) exports parse cleanly. Images (JPG, PNG, WebP), videos (MP4), voice notes (OPUS, M4A, MP3), and PDFs render inside the chat thread.</p>
-        </details>
-        <details>
-          <summary>Can it open encrypted <code>.crypt14</code> or <code>.crypt15</code> databases?</summary>
-          <p>No. Encrypted local databases require your 64-digit backup key and an offline decryption tool before viewing. Use WhatsApp's built-in <em>Export chat</em> menu for instant reading without keys.</p>
-        </details>
-      </article>
-    </div>
-  </section>
-
   <footer class="site-footer">
-    <span>© 2026 Oathan Rex • All Rights Reserved</span>
+    <span>© 2026 Oathan Rex · All Rights Reserved</span>
+    <button class="footer-link-btn" id="footerGuideBtn" type="button">Tutorial &amp; FAQ</button>
     <a href="https://perspectivefix.app" target="_blank" rel="noopener noreferrer">PerspectiveFix.app</a>
     <a href="https://buymeacoffee.com/oathanrex" target="_blank" rel="noopener noreferrer">Buy Me a Coffee</a>
   </footer>
 
-  <input type="file" id="fileInput" accept=".zip,.txt" multiple hidden />
+  <input type="file" id="fileInput" accept=".zip,.txt,.wabackup" multiple hidden />
 
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Media preview">
     <button class="modal-close" id="modalClose" type="button">Close (Esc)</button>
@@ -575,6 +890,10 @@
           </button>
         </div>
         <div class="gallery-toolbar-right">
+          <div class="gallery-search-wrap">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="gallerySearchInput" type="search" placeholder="Search file, sender, link…" aria-label="Search media gallery by filename, sender, caption, or link" autocomplete="off" />
+          </div>
           <button class="btn btn-primary btn-sm btn-icon-label" id="galleryVoiceZipBtn" type="button" title="Bundle all OPUS &amp; voice notes from this chat into a single ZIP archive" hidden>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
             <span id="galleryVoiceZipLabel">Download OPUS ZIP</span>
@@ -667,6 +986,9 @@
       <div class="shortcuts-body">
         <div class="shortcuts-grid">
           <div class="shortcut-item"><span>Search active chat</span><kbd>Ctrl / ⌘ + K</kbd></div>
+          <div class="shortcut-item"><span>Search across all chats</span><kbd>Ctrl / ⌘ + Shift + F</kbd></div>
+          <div class="shortcut-item"><span>Lock app / configure passcode</span><kbd>Ctrl / ⌘ + Shift + L</kbd></div>
+          <div class="shortcut-item"><span>Quick search active chat</span><kbd>/</kbd></div>
           <div class="shortcut-item"><span>Next search match</span><kbd>Enter</kbd></div>
           <div class="shortcut-item"><span>Previous search match</span><kbd>Shift + Enter</kbd></div>
           <div class="shortcut-item"><span>Previous / next media</span><kbd>← / →</kbd></div>
@@ -675,10 +997,130 @@
           <div class="shortcut-item"><span>Rotate photo 90°</span><kbd>R</kbd></div>
           <div class="shortcut-item"><span>Pin / unpin active chat</span><kbd>P</kbd></div>
           <div class="shortcut-item"><span>Toggle peak hours &amp; heatmap</span><kbd>A</kbd></div>
+          <div class="shortcut-item"><span>Toggle doodle chat background</span><kbd>B</kbd></div>
           <div class="shortcut-item"><span>Mute / unmute message sounds</span><kbd>M</kbd></div>
           <div class="shortcut-item"><span>Open shortcuts guide</span><kbd>?</kbd></div>
           <div class="shortcut-item"><span>Close open dialog or menu</span><kbd>Esc</kbd></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal stats-overlay" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+    <div class="stats-dialog guide-dialog" role="document">
+      <div class="stats-dialog-head">
+        <div>
+          <h2 id="guideModalTitle">How to Export, Guide &amp; Privacy</h2>
+          <p class="stats-dialog-sub">Step-by-step instructions for Android &amp; iPhone plus offline architecture details</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="guideModalClose" type="button" aria-label="Close guide modal">Close</button>
+      </div>
+      <div class="guide-tabs" role="tablist" aria-label="Guide sections">
+        <button class="guide-tab-btn active" id="guideTabExport" data-guide-tab="export" type="button" role="tab" aria-selected="true">How to Export</button>
+        <button class="guide-tab-btn" id="guideTabFeatures" data-guide-tab="features" type="button" role="tab" aria-selected="false">Features &amp; Tips</button>
+        <button class="guide-tab-btn" id="guideTabFaq" data-guide-tab="faq" type="button" role="tab" aria-selected="false">FAQ</button>
+        <button class="guide-tab-btn" id="guideTabAbout" data-guide-tab="about" type="button" role="tab" aria-selected="false">About &amp; Privacy</button>
+      </div>
+      <div class="stats-dialog-body guide-modal-body" id="guideModalBody">
+        <section class="guide-tab-panel" data-guide-panel="export">
+          <div class="guide-platform-grid">
+            <article class="guide-platform-card">
+              <h3>On Android</h3>
+              <ol>
+                <li>Open WhatsApp and navigate to the chat or group you want to save.</li>
+                <li>Tap the three-dot menu (<strong>⋮</strong>) in the top-right corner.</li>
+                <li>Tap <strong>More → Export chat</strong>.</li>
+                <li>Choose <strong>Include media</strong> to get a <code>.zip</code> archive with photos, videos, voice notes, and documents (or <strong>Without media</strong> for text only).</li>
+                <li>Save the exported file to your device Downloads or Google Drive, then open it here.</li>
+              </ol>
+            </article>
+            <article class="guide-platform-card">
+              <h3>On iPhone (iOS)</h3>
+              <ol>
+                <li>Open WhatsApp and enter the conversation you want to archive.</li>
+                <li>Tap the <strong>contact or group name</strong> at the very top to open Chat Info.</li>
+                <li>Scroll down and tap <strong>Export Chat</strong>.</li>
+                <li>Pick <strong>Attach Media</strong> (recommended) or <strong>Without Media</strong>.</li>
+                <li>Choose <strong>Save to Files</strong>, then select the saved <code>.zip</code> or <code>.txt</code> archive from this viewer.</li>
+              </ol>
+            </article>
+          </div>
+          <div class="guide-callout">
+            <strong>Tip for large chats:</strong> Switch the bottom pagination selector to <strong>50 or 100 per page</strong> when browsing 20,000+ messages for instant rendering, or switch to <strong>All messages</strong> for continuous WhatsApp scrolling. Search, date jumps, and exports always cover your entire archive.
+          </div>
+        </section>
+
+        <section class="guide-tab-panel" data-guide-panel="features" hidden>
+          <div class="guide-features-grid">
+            <div class="guide-feature-item">
+              <h4>Multi-Chat Sidebar &amp; Pinning</h4>
+              <p>Load multiple chats at once, pin priority backups to the top (<code>P</code>), and organize with custom color tags.</p>
+            </div>
+            <div class="guide-feature-item">
+              <h4>All Media Gallery &amp; Lightbox</h4>
+              <p>Filter shared files across Photos, Videos, Docs, Links, Voice, and extensions. Zoom, rotate 90°, or jump straight to the message.</p>
+            </div>
+            <div class="guide-feature-item">
+              <h4>Peak Hours &amp; Activity Heatmaps</h4>
+              <p>Click <strong>Heatmap</strong> (<code>A</code>) to inspect hourly trends, a 7×24 activity matrix, and a full daily calendar heatmap.</p>
+            </div>
+            <div class="guide-feature-item">
+              <h4>Voice Notes Playlist Deck</h4>
+              <p>Switch the sidebar to <strong>Voice Notes</strong> for continuous auto-next OPUS playback with speed controls and one-click OPUS ZIP export.</p>
+            </div>
+            <div class="guide-feature-item">
+              <h4>Compare Two Backups</h4>
+              <p>Contrast message volume, shared participants, and dual-pane messages between any two imported chats.</p>
+            </div>
+            <div class="guide-feature-item">
+              <h4>Unlimited Full-Chat Exports</h4>
+              <p>Export the entire conversation from start to end as PDF, Evidence/Court Log PDF, Word (.docx), Interactive HTML, Markdown, CSV, or JSON + Markdown ZIP.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="guide-tab-panel" data-guide-panel="faq" hidden>
+          <div class="onboarding-faq-list">
+            <details open>
+              <summary>Are my messages or media ever sent to a server?</summary>
+              <p>No. ZIP extraction runs inside your browser using native <code>DecompressionStream</code>, and attachments display from temporary local <code>Blob</code> URLs. Once loaded, the app even works with Wi-Fi turned off.</p>
+            </details>
+            <details>
+              <summary>Why do some messages show "Media unavailable"?</summary>
+              <p>When you export from WhatsApp with <strong>Without media</strong> (a <code>.txt</code> file), WhatsApp replaces images, videos, and voice notes with omitted placeholders. Re-export using <strong>Include media</strong> to view them inline.</p>
+            </details>
+            <details>
+              <summary>Can I switch which side messages appear on?</summary>
+              <p>Yes — select your own name in the <strong>Me:</strong> dropdown in the chat toolbar to move your messages to the right in green WhatsApp bubbles.</p>
+            </details>
+            <details>
+              <summary>Can this decrypt msgstore.db.crypt14 or crypt15 files?</summary>
+              <p>No. Encrypted local WhatsApp databases require your 64-digit encryption key and a dedicated decryption utility first. WhatsApp's built-in <em>Export chat</em> option produces readable <code>.zip</code> / <code>.txt</code> backups immediately.</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="guide-tab-panel" data-guide-panel="about" hidden>
+          <div class="guide-about-grid">
+            <div class="guide-about-block">
+              <h3>Offline-First Architecture</h3>
+              <ul>
+                <li>Pure client-side JavaScript &amp; browser-native ZIP decompression</li>
+                <li>Persistent offline IndexedDB Vault (can be cleared anytime from the sidebar)</li>
+                <li>Zero tracking scripts, zero account sign-ups, and zero upload limits</li>
+                <li>Full local PDF, Word (.docx), HTML, and JSON+Markdown generation</li>
+              </ul>
+            </div>
+            <div class="guide-about-block">
+              <h3>Works on Desktop &amp; Mobile</h3>
+              <ul>
+                <li>Native mobile drawer, long-press message reactions, and swipe-back navigation</li>
+                <li>Full dark and light WhatsApp-authentic color palettes</li>
+                <li>Supports both Android (<code>DD/MM/YYYY, HH:MM - Name</code>) and iOS (<code>[DD/MM/YYYY, HH:MM:SS] Name</code>) formats</li>
+              </ul>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
@@ -712,6 +1154,10 @@
           <span class="compare-select-label">Right</span>
           <select id="compareSelectB" aria-label="Select right chat to compare"></select>
         </label>
+        <button class="btn btn-ghost btn-sm btn-icon-label" id="compareMergeBtn" type="button" title="Smart-merge Right chat into Left chat with automatic duplicate removal">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/><path d="M16 6h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+          <span>Merge B → A</span>
+        </button>
       </div>
       <div class="stats-dialog-body compare-body" id="compareBody"></div>
     </div>
@@ -729,9 +1175,13 @@
             <span class="sr-only">Starred export format preset</span>
             <select id="starredPresetSelect" aria-label="Select starred export format preset">
               <option value="pdf">PDF Document (.pdf)</option>
+              <option value="docx">Word Document (.docx)</option>
+              <option value="html">Standalone Interactive HTML (.html)</option>
               <option value="plain">Clean Plain-Text (.txt)</option>
               <option value="markdown">Markdown (.md)</option>
               <option value="csv">Timestamped CSV (.csv)</option>
+              <option value="json">Structured JSON (.json)</option>
+              <option value="json-markdown">JSON + Markdown Bundle (.zip)</option>
             </select>
           </label>
           <button class="btn btn-primary btn-sm" id="starredDownloadPresetBtn" type="button" title="Download starred messages in the selected format">Download PDF</button>
@@ -758,11 +1208,18 @@
         <label class="export-field">
           <span>Format preset</span>
           <select id="exportPresetSelect" aria-label="Select backup export format preset">
+            <option value="pdf">Full Chat PDF (.pdf)</option>
+            <option value="pdf-evidence">Evidence / Court Log PDF (.pdf)</option>
+            <option value="docx">Word Document (.docx)</option>
+            <option value="html">Standalone Interactive HTML (.html)</option>
+            <option value="html-media-zip">WhatsApp Style + All Media (.zip)</option>
             <option value="plain">Clean Plain-Text (.txt)</option>
             <option value="markdown">Markdown (.md)</option>
             <option value="csv">Timestamped CSV (.csv)</option>
             <option value="whatsapp">WhatsApp Standard (.txt)</option>
             <option value="json">Structured JSON (.json)</option>
+            <option value="json-markdown">JSON + Markdown Bundle (.zip)</option>
+            <option value="aes-encrypted">Encrypted Archive (.wabackup · AES-256)</option>
           </select>
         </label>
         <label class="export-field">
@@ -777,6 +1234,36 @@
           <input type="checkbox" id="exportIncludeMetaCheck" checked />
           <span>Include stars &amp; reactions</span>
         </label>
+      </div>
+      <div class="export-privacy-bar" aria-label="Privacy and redaction options">
+        <div class="export-privacy-toggles">
+          <span class="export-privacy-badge">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Privacy
+          </span>
+          <label class="export-check-field">
+            <input type="checkbox" id="exportAnonymizeCheck" />
+            <span>Anonymize names</span>
+          </label>
+          <label class="export-check-field">
+            <input type="checkbox" id="exportMaskContactsCheck" />
+            <span>Mask phones &amp; emails</span>
+          </label>
+        </div>
+        <label class="export-field export-redact-field">
+          <span>Redact words / phrases</span>
+          <input type="text" id="exportRedactTermsInput" placeholder="Comma-separated terms to mask as [REDACTED]" autocomplete="off" />
+        </label>
+      </div>
+      <div class="export-encrypt-bar" id="exportEncryptBar" hidden>
+        <label class="export-field export-encrypt-pass-field">
+          <span>Encryption passphrase (AES-256-GCM)</span>
+          <div class="password-input-wrap">
+            <input type="password" id="exportEncryptPasswordInput" placeholder="Enter passphrase (min 4 characters)" autocomplete="new-password" />
+            <button class="btn btn-ghost btn-sm" id="exportEncryptToggleVisBtn" type="button" aria-label="Show passphrase">Show</button>
+          </div>
+        </label>
+        <p class="export-encrypt-hint" id="exportEncryptHint">Zero-knowledge encryption using PBKDF2-SHA256 + AES-256-GCM in your browser. Losing this passphrase cannot be recovered.</p>
       </div>
       <div class="stats-dialog-body export-backup-body">
         <div class="export-meta-strip" id="exportPresetMeta"></div>
@@ -795,13 +1282,119 @@
     </div>
   </div>
 
+  <div class="modal stats-overlay" id="decryptBackupModal" role="dialog" aria-modal="true" aria-labelledby="decryptBackupTitle">
+    <div class="stats-dialog security-dialog" role="document">
+      <div class="stats-dialog-head">
+        <div>
+          <h2 id="decryptBackupTitle">Decrypt Portable Backup</h2>
+          <p class="stats-dialog-sub" id="decryptBackupSub">AES-256-GCM encrypted chat archive</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="decryptBackupCancelBtn" type="button">Cancel</button>
+      </div>
+      <form class="security-dialog-body" id="decryptBackupForm">
+        <div class="security-file-pill" id="decryptBackupFileName">archive.wabackup</div>
+        <label class="export-field">
+          <span>Passphrase</span>
+          <input type="password" id="decryptBackupPasswordInput" placeholder="Enter decryption passphrase" autocomplete="current-password" required />
+        </label>
+        <p class="security-error" id="decryptBackupError" hidden></p>
+        <div class="security-dialog-actions">
+          <button class="btn btn-primary btn-sm" id="decryptBackupSubmitBtn" type="submit">Decrypt &amp; Import</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal stats-overlay" id="appLockSetupModal" role="dialog" aria-modal="true" aria-labelledby="appLockSetupTitle">
+    <div class="stats-dialog security-dialog" role="document">
+      <div class="stats-dialog-head">
+        <div>
+          <h2 id="appLockSetupTitle">Local Vault Passcode Lock</h2>
+          <p class="stats-dialog-sub" id="appLockSetupSub">Protect your locally cached WhatsApp chats with a passcode</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="appLockSetupCloseBtn" type="button">Close</button>
+      </div>
+      <form class="security-dialog-body" id="appLockSetupForm">
+        <label class="export-field">
+          <span>New passcode (min 4 characters)</span>
+          <input type="password" id="appLockPassInput" placeholder="Enter passcode" autocomplete="new-password" />
+        </label>
+        <label class="export-field">
+          <span>Confirm passcode</span>
+          <input type="password" id="appLockConfirmInput" placeholder="Re-enter passcode" autocomplete="new-password" />
+        </label>
+        <label class="export-check-field">
+          <input type="checkbox" id="appLockAutoBootCheck" checked />
+          <span>Require passcode automatically when opening or reloading the app</span>
+        </label>
+        <p class="security-error" id="appLockSetupError" hidden></p>
+        <div class="security-dialog-actions">
+          <button class="btn btn-ghost btn-sm security-danger-btn" id="appLockRemoveBtn" type="button" hidden>Remove Passcode</button>
+          <button class="btn btn-ghost btn-sm" id="appLockLockNowBtn" type="button" hidden>Lock Now</button>
+          <button class="btn btn-primary btn-sm" id="appLockSaveBtn" type="submit">Enable Lock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-lock-screen" id="appLockScreen" role="dialog" aria-modal="true" aria-labelledby="appLockScreenTitle" hidden>
+    <div class="app-lock-card">
+      <div class="app-lock-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h2 id="appLockScreenTitle">Vault Locked</h2>
+      <p class="app-lock-sub">Enter your local passcode to access loaded chats and media.</p>
+      <form class="app-lock-form" id="appLockUnlockForm">
+        <input type="password" id="appLockUnlockInput" placeholder="Enter passcode" autocomplete="current-password" required />
+        <p class="security-error" id="appLockUnlockError" hidden></p>
+        <button class="btn btn-primary" id="appLockUnlockBtn" type="submit">Unlock Vault</button>
+      </form>
+      <button class="btn btn-ghost btn-sm app-lock-reset-btn" id="appLockResetVaultBtn" type="button">Forgot passcode? Reset &amp; clear local vault</button>
+    </div>
+  </div>
+
+  <div class="work-progress-overlay" id="workProgressOverlay" role="dialog" aria-modal="true" aria-labelledby="workProgressTitle" aria-describedby="workProgressStage" aria-hidden="true">
+    <div class="work-progress-card">
+      <div class="work-progress-head">
+        <div class="work-progress-indicator" id="workProgressIndicator" aria-hidden="true">
+          <svg class="work-progress-ring" viewBox="0 0 36 36" fill="none">
+            <circle class="work-progress-ring-track" cx="18" cy="18" r="14" stroke-width="3"></circle>
+            <circle class="work-progress-ring-arc" cx="18" cy="18" r="14" stroke-width="3" stroke-linecap="round"></circle>
+          </svg>
+          <svg class="work-progress-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="work-progress-titles">
+          <h2 id="workProgressTitle">Processing Backup</h2>
+          <p id="workProgressSub">Preparing locally in your browser</p>
+        </div>
+        <div class="work-progress-pct" id="workProgressPct">0%</div>
+      </div>
+
+      <div class="work-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="workProgressBarRole">
+        <div class="work-progress-fill" id="workProgressFill"></div>
+      </div>
+
+      <div class="work-progress-meta">
+        <span class="work-progress-stage" id="workProgressStage">Starting…</span>
+        <span class="work-progress-stats" id="workProgressStats">0s</span>
+      </div>
+
+      <div class="work-progress-foot">
+        <span class="work-progress-foot-note">100% offline — your chat data stays on this device</span>
+        <button class="btn btn-ghost btn-sm work-progress-cancel-btn" id="workProgressCancelBtn" type="button" hidden>Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
     <div class="drop-overlay-card">
       <div class="drop-overlay-icon" aria-hidden="true">
         <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
       </div>
-      <strong>Drop WhatsApp .zip or .txt backups</strong>
-      <span>Everything is extracted 100% offline in your browser — zero uploads</span>
+      <strong>Drop .zip, .txt, or .wabackup backups</strong>
+      <span>Everything runs 100% offline — zero uploads, automatic merge &amp; AES-256 decrypt</span>
     </div>
   </div>
 
